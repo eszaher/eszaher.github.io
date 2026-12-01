@@ -1,30 +1,33 @@
 // The background manifold.
 // Every particle carries chart coordinates (u, v) in [0,1]^2; the vertex shader
 // maps them onto the active surface, so a morph is a mix of two parametrisations.
-// The surface turns on its own and can be dragged with a mouse or pen.
+// The surface turns on its own, can be dragged with a mouse or pen, and a click
+// on it moves to the next surface.
 import * as THREE from 'three';
 
-const MANIFOLDS = {
-  klein:   { id: 0, name: 'Klein bottle',    inv: 'χ = 0 · non-orientable' },
-  torus:   { id: 1, name: 'Torus T²',        inv: 'χ = 0 · ∫ K dA = 0' },
-  swiss:   { id: 2, name: 'Swiss roll',      inv: 'K = 0 · intrinsically flat' },
-  trefoil: { id: 3, name: 'Knotted torus',   inv: 'χ = 0 · core curve is a trefoil' },
-  enneper: { id: 4, name: 'Enneper surface', inv: 'H = 0 · a minimal surface' },
-  sphere:  { id: 5, name: 'Sphere S²',       inv: 'χ = 2 · ∫ K dA = 4π' },
-};
+// surface ids, as used by the vertex shader
+const MANIFOLDS = { klein: 0, torus: 1, swiss: 2, trefoil: 3, enneper: 4, sphere: 5 };
+// Largest projected radius of each surface over every orientation a drag can reach,
+// in world units; each surface is scaled by R_EFF / EXTENT so all share one screen size.
+const EXTENT = [1.32, 1.50, 1.63, 1.26, 1.14, 1.19];
 const CYCLE = ['klein', 'torus', 'sphere', 'swiss', 'trefoil', 'enneper'];
 
+// Fallback placement (normalised screen coordinates, scale, opacity): a faint backdrop
+// behind the text, used whenever the space beside the main column is too narrow.
 const LAYOUT = {
-  hero:    { desk: { x: 0.50, y: 0.00, s: 0.86, o: 1.00 }, mob: { x: 0, y: 0.50, s: 0.50, o: 0.95 } },
-  content: { desk: { x: 0.62, y: 0.00, s: 0.80, o: 0.24 }, mob: { x: 0, y: 0.00, s: 0.70, o: 0.16 } },
+  intro:   { desk: { x: 0.80, y: 0.00, s: 0.80, o: 0.14 }, mob: { x: 0.2, y: 0.05, s: 0.70, o: 0.12 } },
+  content: { desk: { x: 0.80, y: 0.00, s: 0.80, o: 0.10 }, mob: { x: 0.0, y: 0.00, s: 0.70, o: 0.10 } },
 };
-// On wide screens the hero manifold is fitted into the space to the right of the text.
-const FIT = { hero: '.hero-inner' };
-const R_EFF = 1.3;          // rough screen radius of a surface, in world units
+// On wide screens the surface is fitted into the space to the right of the main column.
+const MAIN = '.page > main';
+const CLEAR = 30;           // px kept clear on each side of the fitted surface
+const MIN_R = 80;           // smallest fitted radius worth showing, px
+const FIT_OPACITY = { intro: 0.92, content: 0.45 };
+const R_EFF = 1.32;         // screen radius of every surface after scaling, in world units
 const TILT = 0.42;          // resting tilt
 const TILT_MAX = 1.35;
 // Elements that keep their own pointer behaviour: a drag never starts on them.
-const NO_GRAB = 'a, button, input, textarea, select, label, dialog, p, h1, h2, h3, h4, li, dt, dd, figure, img, pre, .tag, .topbar, .hud';
+const NO_GRAB = 'a, button, input, textarea, select, label, dialog, p, h1, h2, h3, h4, li, dt, dd, figure, img, pre, .tag, .topbar, .profile';
 
 const VERT = /* glsl */`
 uniform float uTime, uPhase, uA, uB, uMix, uSize, uPR, uOpacity;
@@ -143,9 +146,6 @@ void main() {
 
 function main() {
   const canvas = document.getElementById('manifold');
-  const hudName = document.getElementById('hud-name');
-  const hudInv = document.getElementById('hud-inv');
-  const hud = document.getElementById('hud');
   const body = document.body;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = () => innerWidth < 720;
@@ -154,7 +154,7 @@ function main() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   } catch (err) {
-    body.classList.add('no-webgl', 'hud-off');
+    body.classList.add('no-webgl');
     return;
   }
   renderer.setClearColor(0x08090d, 1);
@@ -199,36 +199,28 @@ function main() {
   world.add(points);
 
   // state -------------------------------------------------------------------
-  let from = 'klein', to = 'klein', mix = 1, preset = 'hero', dim = 1;
-  const lay = { ...LAYOUT.hero[small() ? 'mob' : 'desk'] };
+  let from = 'klein', to = 'klein', mix = 1, preset = 'intro', dim = 1;
+  const lay = { ...LAYOUT.intro[small() ? 'mob' : 'desk'] };
   let yaw = 0.6, tilt = TILT;
   const mouse = { x: 0, y: 0, tx: 0, ty: 0, lx: 9, ly: 9, last: -1e9 };
 
-  function setHud(name) {
-    const m = MANIFOLDS[name];
-    if (hudName && m) { hudName.textContent = m.name; hudInv.textContent = m.inv; }
-  }
   function setTarget(name) {
-    if (!MANIFOLDS[name] || name === to) return;
+    if (!(name in MANIFOLDS) || name === to) return;
     from = mix < 0.5 ? from : to;
     to = name; mix = 0;
-    setHud(name);
   }
   addEventListener('chart', e => {
     dim = e.detail.dim || 1;
-    preset = e.detail.hero ? 'hero' : 'content';
+    preset = e.detail.intro ? 'intro' : 'content';
     setTarget(e.detail.manifold);
   });
-  hud?.addEventListener('click', () => {
-    const i = CYCLE.indexOf(to);
-    setTarget(CYCLE[(i + 1) % CYCLE.length]);
-  });
+  const nextSurface = () => setTarget(CYCLE[(CYCLE.indexOf(to) + 1) % CYCLE.length]);
 
   // dragging ------------------------------------------------------------------
   // The canvas sits behind the page and ignores the pointer, so the page listens
   // instead and starts a drag on empty space over the surface's screen disc.
   let unit = 1;                                   // pixels per world unit at the origin
-  const drag = { on: false, id: -1, x: 0, y: 0, t: 0 };
+  const drag = { on: false, id: -1, x: 0, y: 0, t: 0, x0: 0, y0: 0, t0: 0 };
   let vYaw = 0, vTilt = 0;                        // release velocity, rad/s
 
   const radiusPx = () => lay.s * R_EFF * unit;
@@ -246,7 +238,8 @@ function main() {
     if (e.button !== 0 || !grabbable(e)) return;
     e.preventDefault();                            // no text selection while turning
     drag.on = true; drag.id = e.pointerId;
-    drag.x = e.clientX; drag.y = e.clientY; drag.t = performance.now();
+    drag.x = drag.x0 = e.clientX; drag.y = drag.y0 = e.clientY;
+    drag.t = drag.t0 = performance.now();
     vYaw = vTilt = 0;
     try { e.target.setPointerCapture(e.pointerId); } catch {}
     body.classList.add('grabbing');
@@ -274,7 +267,12 @@ function main() {
   function endDrag(e) {
     if (!drag.on || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
     drag.on = false;
-    if (performance.now() - drag.t > 90) vYaw = vTilt = 0;   // held still before letting go
+    const now = performance.now();
+    if (e && Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) < 5 && now - drag.t0 < 350) {
+      nextSurface();                                         // a click, not a drag
+      vYaw = vTilt = 0;
+    }
+    if (now - drag.t > 90) vYaw = vTilt = 0;                 // held still before letting go
     vYaw = THREE.MathUtils.clamp(vYaw, -6, 6);
     vTilt = THREE.MathUtils.clamp(vTilt, -4, 4);
     body.classList.remove('grabbing');
@@ -297,27 +295,16 @@ function main() {
   let fits = {};
   function measureFits() {
     fits = {};
+    const el = document.querySelector(MAIN);
+    if (small() || !el) return;
     const W = innerWidth, H = innerHeight;
-    if (small()) {
-      // phones: the hero manifold sits in the band between the top bar and the name
-      const el = document.querySelector('.hero-inner');
-      const bar = document.querySelector('.topbar');
-      if (!el) return;
-      const top = (bar ? bar.getBoundingClientRect().height : 64) + 6;
-      const bottom = el.getBoundingClientRect().top + scrollY - 10;
-      const s = Math.min((bottom - top) / 2 / (1.1 * unit), (W / 2 - 14) / (R_EFF * unit));
-      if (s >= 0.24) fits.hero = { x: 0, y: 1 - (top + bottom) / H, s, o: 1 };
-      else fits.hero = { x: 0, y: 0.30, s: 0.62, o: 0.2 };   // short screens: a faint backdrop
-      return;
-    }
-    for (const [key, sel] of Object.entries(FIT)) {
-      const el = document.querySelector(sel);
-      if (!el) continue;
-      const right = el.getBoundingClientRect().right;
-      const free = W - right;
-      const r = Math.max(H * 0.22, Math.min(free / 2 - 28, H * 0.41));
-      const cx = free / 2 >= r + 28 ? right + free / 2 : W - r - 24;
-      fits[key] = { ...LAYOUT[key].desk, x: (2 * cx) / W - 1, s: r / (R_EFF * unit) };
+    const right = el.getBoundingClientRect().right;
+    const free = W - right;
+    const r = Math.min(free / 2 - CLEAR, H * 0.36);
+    if (r < MIN_R) return;                       // too narrow: keep the faint backdrop
+    const cx = right + free / 2;
+    for (const key of Object.keys(LAYOUT)) {
+      fits[key] = { x: (2 * cx) / W - 1, y: 0, s: r / (R_EFF * unit), o: FIT_OPACITY[key] };
     }
   }
   const targetLayout = () => fits[preset] || LAYOUT[preset][small() ? 'mob' : 'desk'];
@@ -365,19 +352,19 @@ function main() {
       tilt += (TILT - tilt) * (1 - Math.exp(-dt * 0.3));
     }
     world.rotation.set(tilt + mouse.y * 0.12, yaw + mouse.x * 0.25, 0);
-    world.scale.setScalar(lay.s);
+    const ext = EXTENT[MANIFOLDS[from]] + (EXTENT[MANIFOLDS[to]] - EXTENT[MANIFOLDS[from]]) * mix;
+    world.scale.setScalar(lay.s * R_EFF / ext);
 
     uniforms.uTime.value = t;
     uniforms.uPhase.value = phase;
-    uniforms.uA.value = MANIFOLDS[from].id;
-    uniforms.uB.value = MANIFOLDS[to].id;
+    uniforms.uA.value = MANIFOLDS[from];
+    uniforms.uB.value = MANIFOLDS[to];
     uniforms.uMix.value = mix;
     uniforms.uOpacity.value = lay.o;
 
     renderer.render(scene, camera);
     if (first) { canvas.classList.add('ready'); first = false; }
   }
-  setHud('klein');
   frame();
 }
 

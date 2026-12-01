@@ -18,11 +18,8 @@ function onScroll() {
   }
   if (active === current) return;
   current = active;
-  const hero = active.classList.contains('hero');
-  body.classList.toggle('in-hero', hero);
-  body.classList.toggle('hud-off', body.classList.contains('no-webgl'));
   for (const [id, a] of tocLinks) a.classList.toggle('active', id === active.id);
-  emit('chart', { manifold: active.dataset.manifold, hero, dim: +active.dataset.dim || 1 });
+  emit('chart', { manifold: active.dataset.manifold, intro: active.classList.contains('intro'), dim: +active.dataset.dim || 1 });
 }
 let ticking = false;
 addEventListener('scroll', () => {
@@ -87,7 +84,7 @@ bibCopy?.addEventListener('click', async () => {
 dialog?.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
 
 // reveal on scroll -------------------------------------------------------------------
-const revealables = document.querySelectorAll('.chart:not(.hero) .chart-label, .about-grid, .sub, .pubs > li, .cols > div');
+const revealables = document.querySelectorAll('.chart:not(.intro) .chart-label, .sub, .pubs > li, .cols > div');
 if ('IntersectionObserver' in window) {
   const io = new IntersectionObserver(entries => {
     for (const e of entries) {

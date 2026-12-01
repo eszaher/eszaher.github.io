@@ -8,7 +8,7 @@ The page is static HTML with two ES modules and no build step.
 | --- | --- |
 | `index.html` | content |
 | `assets/css/site.css` | typography and layout |
-| `assets/js/manifold.js` | the background: one particle manifold that morphs between a Klein bottle, a torus, a Swiss roll and an Enneper surface as the reader scrolls; it can be dragged to rotate, and the label in the corner cycles through further surfaces |
+| `assets/js/manifold.js` | the background: one particle manifold that morphs between a Klein bottle, a Swiss roll and an Enneper surface as the reader scrolls; it can be dragged to rotate, and a click on it moves to the next surface |
 | `assets/js/site.js` | section tracking, BibTeX, reveal on scroll |
 | `files/Resume_EslamZaher.pdf` | the CV linked from the page |
 
