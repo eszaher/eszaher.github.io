@@ -1,6 +1,7 @@
 // The background manifold.
 // Every particle carries chart coordinates (u, v) in [0,1]^2; the vertex shader
 // maps them onto the active surface, so a morph is a mix of two parametrisations.
+// The surface turns on its own and can be dragged with a mouse or pen.
 import * as THREE from 'three';
 
 const MANIFOLDS = {
@@ -10,30 +11,34 @@ const MANIFOLDS = {
   trefoil: { id: 3, name: 'Knotted torus',   inv: 'χ = 0 · core curve is a trefoil' },
   enneper: { id: 4, name: 'Enneper surface', inv: 'H = 0 · a minimal surface' },
   sphere:  { id: 5, name: 'Sphere S²',       inv: 'χ = 2 · ∫ K dA = 4π' },
-  earth:   { id: 6, name: 'Earth as S²',     inv: 'geodesics are great circles' },
 };
 const CYCLE = ['klein', 'torus', 'sphere', 'swiss', 'trefoil', 'enneper'];
-const R_SPHERE = 1.18;
-const BRISBANE = [-27.47, 153.03];
-const EARTH_TILT = -0.22;   // tip the southern hemisphere towards the reader, so Australia is not foreshortened
 
 const LAYOUT = {
   hero:    { desk: { x: 0.50, y: 0.00, s: 0.86, o: 1.00 }, mob: { x: 0, y: 0.50, s: 0.50, o: 0.95 } },
   content: { desk: { x: 0.62, y: 0.00, s: 0.80, o: 0.24 }, mob: { x: 0, y: 0.00, s: 0.70, o: 0.16 } },
-  none:    { desk: { x: 0.62, y: 0.00, s: 0.80, o: 0.00 }, mob: { x: 0, y: 0.00, s: 0.70, o: 0.00 } },
-  earth:   { desk: { x: 0.46, y: 0.00, s: 0.92, o: 1.00 }, mob: { x: 0, y: 0.40, s: 0.62, o: 1.00 } },
 };
-// On wide screens the hero manifold and the globe are fitted into the space
-// to the right of these text blocks, so the two never overlap.
-const FIT = { hero: '.hero-inner', earth: '.readers-grid' };
-const R_EFF = 1.3;   // rough screen radius of either object, in world units
+// On wide screens the hero manifold is fitted into the space to the right of the text.
+const FIT = { hero: '.hero-inner' };
+const R_EFF = 1.3;          // rough screen radius of a surface, in world units
+const TILT = 0.42;          // resting tilt
+const TILT_MAX = 1.35;
+// Elements that keep their own pointer behaviour: a drag never starts on them.
+const NO_GRAB = 'a, button, input, textarea, select, label, dialog, p, h1, h2, h3, h4, li, dt, dd, figure, img, pre, .tag, .topbar, .hud';
 
-const SHARED_GLSL = /* glsl */`
+const VERT = /* glsl */`
+uniform float uTime, uPhase, uA, uB, uMix, uSize, uPR, uOpacity;
 uniform vec2 uShift;
 uniform vec2 uMouse;
 uniform float uLens;
 uniform float uAspect;
-// screen-space placement and the cursor lens, shared by every layer
+attribute vec4 aUV;              // u, v, seed, kind (0 scatter, 1 iso-v line, 2 iso-u line)
+varying vec3 vColor;
+varying float vAlpha;
+#define PI 3.14159265359
+#define TAU 6.28318530718
+
+// screen-space placement and the cursor lens
 vec4 warp(vec4 clip, out float lens) {
   clip.xy += uShift * clip.w;
   vec2 d = clip.xy / clip.w - uMouse;
@@ -43,21 +48,6 @@ vec4 warp(vec4 clip, out float lens) {
   push.x /= uAspect;
   clip.xy += push * clip.w;
   return clip;
-}`;
-
-const VERT = /* glsl */`
-uniform float uTime, uPhase, uA, uB, uMix, uSize, uPR, uOpacity;
-uniform sampler2D uLand;
-attribute vec4 aUV;              // u, v, seed, kind (0 scatter, 1 iso-v line, 2 iso-u line)
-varying vec3 vColor;
-varying float vAlpha;
-#define PI 3.14159265359
-#define TAU 6.28318530718
-${SHARED_GLSL}
-
-float sphPhi(float v, float kind) {
-  // latitude circles evenly spaced; everything else uniform in area
-  return (kind > 0.5 && kind < 1.5) ? PI * v : acos(clamp(1.0 - 2.0 * v, -1.0, 1.0));
 }
 vec3 klein(vec2 p) {             // figure-8 immersion
   float t = TAU * p.x, s = TAU * p.y;
@@ -88,8 +78,10 @@ vec3 enneper(vec2 p) {           // minimal surface on a disc of radius 1.35
   return 0.52 * vec3(q.x, q.z, q.y);
 }
 vec3 sphere(vec2 p, float kind) {
-  float t = TAU * p.x, f = sphPhi(p.y, kind);
-  return ${R_SPHERE.toFixed(2)} * vec3(-sin(f) * cos(t), cos(f), sin(f) * sin(t));
+  // latitude circles evenly spaced; everything else uniform in area
+  float t = TAU * p.x;
+  float f = (kind > 0.5 && kind < 1.5) ? PI * p.y : acos(clamp(1.0 - 2.0 * p.y, -1.0, 1.0));
+  return 1.18 * vec3(-sin(f) * cos(t), cos(f), sin(f) * sin(t));
 }
 vec3 surf(float id, vec2 p, float kind) {
   if (id < 0.5) return klein(p);
@@ -122,11 +114,6 @@ void main() {
   pos += dir * sin(PI * m) * (0.18 + 0.4 * seed);
   pos += dir * 0.012 * sin(uTime * 1.3 + seed * 40.0);
 
-  // the Earth: land read from an equirectangular mask
-  float e = (uA > 5.5 ? 1.0 - m : 0.0) + (uB > 5.5 ? m : 0.0);
-  float land = 0.0;
-  if (e > 0.0) land = texture2D(uLand, vec2(p.x, sphPhi(p.y, kind) / PI)).r;
-
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   float lens;
   gl_Position = warp(projectionMatrix * mv, lens);
@@ -136,16 +123,12 @@ void main() {
   float isLine = kind > 0.5 ? 1.0 : 0.0;
   vec3 col = palette(p.x + 0.22 * sin(TAU * p.y) + 0.03 * uTime);
   col = mix(col, vec3(1.0, 0.95, 0.88), 0.35 * isLine);
-  vec3 landCol = mix(vec3(0.95, 0.78, 0.52), vec3(0.98, 0.95, 0.90), fract(seed * 5.1) * 0.6);
-  col = mix(col, mix(vec3(0.35, 0.47, 0.72), landCol, land), e);
 
   float alpha = mix(0.5, 0.85, isLine);
-  alpha *= mix(1.0, mix(0.14, 1.1, land) * mix(1.0, 0.55, isLine), e);
   alpha *= (0.35 + 0.65 * fade) * (1.0 + 1.6 * lens) * uOpacity;
   vColor = col;
   vAlpha = alpha;
-  gl_PointSize = uSize * uPR * (4.6 / depth) * (0.65 + 0.7 * fract(seed * 7.31))
-               * (1.0 + 0.5 * lens) * mix(1.0, 1.25, e * land);
+  gl_PointSize = uSize * uPR * (4.6 / depth) * (0.65 + 0.7 * fract(seed * 7.31)) * (1.0 + 0.5 * lens);
 }`;
 
 const FRAG = /* glsl */`
@@ -158,62 +141,12 @@ void main() {
   gl_FragColor = vec4(vColor, smoothstep(0.25, 0.02, d) * vAlpha);
 }`;
 
-// arcs and markers for the readers' globe ------------------------------------
-const ARC_VERT = /* glsl */`
-uniform float uAlpha;
-attribute float aT;
-varying float vA;
-${SHARED_GLSL}
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float facing = dot(normalize(wp.xyz - c), normalize(cameraPosition - c));
-  float lens;
-  gl_Position = warp(projectionMatrix * viewMatrix * wp, lens);
-  vA = uAlpha * smoothstep(-0.3, 0.25, facing) * (0.25 + 0.75 * sin(3.14159 * aT));
-}`;
-const ARC_FRAG = /* glsl */`
-uniform vec3 uColor;
-varying float vA;
-void main() { gl_FragColor = vec4(uColor, vA); }`;
-
-const DOT_VERT = /* glsl */`
-uniform float uAlpha, uPR;
-attribute float aSize;
-varying float vA;
-${SHARED_GLSL}
-void main() {
-  vec4 wp = modelMatrix * vec4(position, 1.0);
-  vec3 c = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
-  float facing = dot(normalize(wp.xyz - c), normalize(cameraPosition - c));
-  float lens;
-  vec4 mv = viewMatrix * wp;
-  gl_Position = warp(projectionMatrix * mv, lens);
-  gl_PointSize = aSize * uPR * (4.6 / -mv.z);
-  vA = uAlpha * smoothstep(-0.25, 0.2, facing);
-}`;
-const DOT_FRAG = /* glsl */`
-uniform vec3 uColor;
-varying float vA;
-void main() {
-  vec2 c = gl_PointCoord - 0.5;
-  float d = length(c);
-  if (d > 0.5) discard;
-  float core = smoothstep(0.22, 0.0, d);
-  float ring = smoothstep(0.06, 0.0, abs(d - 0.4)) * 0.6;
-  gl_FragColor = vec4(uColor, (core + ring) * vA);
-}`;
-
-function latLonToVec(lat, lon, r = R_SPHERE) {
-  const f = (90 - lat) * Math.PI / 180, t = (lon + 180) * Math.PI / 180;
-  return new THREE.Vector3(-r * Math.sin(f) * Math.cos(t), r * Math.cos(f), r * Math.sin(f) * Math.sin(t));
-}
-
 function main() {
   const canvas = document.getElementById('manifold');
   const hudName = document.getElementById('hud-name');
   const hudInv = document.getElementById('hud-inv');
   const hud = document.getElementById('hud');
+  const body = document.body;
   const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const small = () => innerWidth < 720;
 
@@ -221,7 +154,7 @@ function main() {
   try {
     renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
   } catch (err) {
-    document.body.classList.add('no-webgl', 'hud-off');
+    body.classList.add('no-webgl', 'hud-off');
     return;
   }
   renderer.setClearColor(0x08090d, 1);
@@ -248,24 +181,15 @@ function main() {
   geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
   geom.setAttribute('aUV', new THREE.BufferAttribute(aUV, 4));
 
-  const shared = {
+  const pr = Math.min(devicePixelRatio || 1, small() ? 1.5 : 1.75);
+  const uniforms = {
     uShift: { value: new THREE.Vector2() },
     uMouse: { value: new THREE.Vector2(9, 9) },
     uLens: { value: 0 },
     uAspect: { value: 1 },
-  };
-  const landTex = new THREE.TextureLoader().load('assets/img/land_mask.png');
-  landTex.flipY = false;
-  landTex.minFilter = THREE.LinearFilter;
-  landTex.generateMipmaps = false;
-
-  const pr = Math.min(devicePixelRatio || 1, small() ? 1.5 : 1.75);
-  const uniforms = {
-    ...shared,
     uTime: { value: 0 }, uPhase: { value: 0 },
     uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 1 },
     uSize: { value: small() ? 2.2 : 2.0 }, uPR: { value: pr }, uOpacity: { value: 1 },
-    uLand: { value: landTex },
   };
   const points = new THREE.Points(geom, new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG,
@@ -274,79 +198,11 @@ function main() {
   points.frustumCulled = false;
   world.add(points);
 
-  // readers' globe overlays -------------------------------------------------
-  const globe = new THREE.Group();
-  world.add(globe);
-  const arcMat = new THREE.ShaderMaterial({
-    uniforms: { ...shared, uAlpha: { value: 0 }, uColor: { value: new THREE.Color(0xe8b56d) } },
-    vertexShader: ARC_VERT, fragmentShader: ARC_FRAG,
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-  });
-  const dotMat = new THREE.ShaderMaterial({
-    uniforms: { ...shared, uAlpha: { value: 0 }, uPR: { value: pr }, uColor: { value: new THREE.Color(0xf6dcae) } },
-    vertexShader: DOT_VERT, fragmentShader: DOT_FRAG,
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
-  });
-  const pulseMat = dotMat.clone();
-  pulseMat.uniforms = { ...shared, uAlpha: { value: 0 }, uPR: { value: pr }, uColor: { value: new THREE.Color(0xffffff) } };
-
-  const home = latLonToVec(...BRISBANE);
-  let arcs = [];            // [{ pts: Vector3[] }]
-  let pulseGeom = null;
-
-  function buildGlobe(countries) {
-    globe.clear();
-    arcs = [];
-    const b = home.clone().normalize();
-    const dotPos = [home.x, home.y, home.z], dotSize = [11];
-    const maxC = Math.max(1, ...countries.map(c => c.count));
-    for (const c of countries) {
-      const p = latLonToVec(c.lat, c.lon);
-      const a = p.clone().normalize();
-      const w = Math.acos(THREE.MathUtils.clamp(a.dot(b), -1, 1));
-      dotPos.push(p.x, p.y, p.z);
-      dotSize.push(4 + 6 * Math.sqrt(c.count / maxC));
-      if (w < 0.03) continue;
-      const S = 72, pos = [], ts = [], pts = [];
-      const lift = 0.03 + 0.15 * w / Math.PI;
-      for (let k = 0; k <= S; k++) {
-        const t = k / S;
-        // great circle by spherical interpolation, lifted off the surface
-        const v = a.clone().multiplyScalar(Math.sin((1 - t) * w)).add(b.clone().multiplyScalar(Math.sin(t * w))).divideScalar(Math.sin(w));
-        v.multiplyScalar(R_SPHERE * (1.006 + lift * Math.sin(Math.PI * t)));
-        pos.push(v.x, v.y, v.z); ts.push(t); pts.push(v);
-      }
-      const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-      g.setAttribute('aT', new THREE.Float32BufferAttribute(ts, 1));
-      const line = new THREE.Line(g, arcMat);
-      line.frustumCulled = false;
-      globe.add(line);
-      arcs.push({ pts, offset: Math.random(), speed: 0.10 + 0.08 * Math.random(), size: 3 + 4 * Math.sqrt(c.count / maxC) });
-    }
-    const dg = new THREE.BufferGeometry();
-    dg.setAttribute('position', new THREE.Float32BufferAttribute(dotPos, 3));
-    dg.setAttribute('aSize', new THREE.Float32BufferAttribute(dotSize, 1));
-    const dots = new THREE.Points(dg, dotMat);
-    dots.frustumCulled = false;
-    globe.add(dots);
-    if (arcs.length) {
-      pulseGeom = new THREE.BufferGeometry();
-      pulseGeom.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(arcs.length * 3), 3));
-      pulseGeom.setAttribute('aSize', new THREE.Float32BufferAttribute(arcs.map(a => a.size), 1));
-      const pulses = new THREE.Points(pulseGeom, pulseMat);
-      pulses.frustumCulled = false;
-      globe.add(pulses);
-    } else pulseGeom = null;
-  }
-  buildGlobe([]);
-  addEventListener('visitors', e => buildGlobe(e.detail.countries || []));
-
   // state -------------------------------------------------------------------
   let from = 'klein', to = 'klein', mix = 1, preset = 'hero', dim = 1;
   const lay = { ...LAYOUT.hero[small() ? 'mob' : 'desk'] };
-  let yaw = 0.6, tilt = 0.42, earthAlign = false;
-  const mouse = { x: 0, y: 0, tx: 0, ty: 0, last: -1e9 };
+  let yaw = 0.6, tilt = TILT;
+  const mouse = { x: 0, y: 0, tx: 0, ty: 0, lx: 9, ly: 9, last: -1e9 };
 
   function setHud(name) {
     const m = MANIFOLDS[name];
@@ -356,27 +212,76 @@ function main() {
     if (!MANIFOLDS[name] || name === to) return;
     from = mix < 0.5 ? from : to;
     to = name; mix = 0;
-    if (name === 'earth') earthAlign = true;
     setHud(name);
   }
   addEventListener('chart', e => {
-    const { manifold } = e.detail;
     dim = e.detail.dim || 1;
-    if (manifold === 'none') { preset = 'none'; return; }
-    preset = manifold === 'earth' ? 'earth' : e.detail.hero ? 'hero' : 'content';
-    setTarget(manifold);
+    preset = e.detail.hero ? 'hero' : 'content';
+    setTarget(e.detail.manifold);
   });
   hud?.addEventListener('click', () => {
     const i = CYCLE.indexOf(to);
     setTarget(CYCLE[(i + 1) % CYCLE.length]);
   });
 
+  // dragging ------------------------------------------------------------------
+  // The canvas sits behind the page and ignores the pointer, so the page listens
+  // instead and starts a drag on empty space over the surface's screen disc.
+  let unit = 1;                                   // pixels per world unit at the origin
+  const drag = { on: false, id: -1, x: 0, y: 0, t: 0 };
+  let vYaw = 0, vTilt = 0;                        // release velocity, rad/s
+
+  const radiusPx = () => lay.s * R_EFF * unit;
+  function overSurface(x, y) {
+    if (lay.o < 0.08) return false;
+    const cx = (lay.x + 1) / 2 * innerWidth, cy = (1 - lay.y) / 2 * innerHeight;
+    const r = radiusPx() * 1.12;
+    return (x - cx) ** 2 + (y - cy) ** 2 <= r * r;
+  }
+  const grabbable = e => (e.pointerType === 'mouse' || e.pointerType === 'pen')
+    && !(e.target instanceof Element && e.target.closest(NO_GRAB))
+    && overSurface(e.clientX, e.clientY);
+
+  addEventListener('pointerdown', e => {
+    if (e.button !== 0 || !grabbable(e)) return;
+    e.preventDefault();                            // no text selection while turning
+    drag.on = true; drag.id = e.pointerId;
+    drag.x = e.clientX; drag.y = e.clientY; drag.t = performance.now();
+    vYaw = vTilt = 0;
+    try { e.target.setPointerCapture(e.pointerId); } catch {}
+    body.classList.add('grabbing');
+  });
   addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    mouse.tx = (e.clientX / innerWidth) * 2 - 1;
-    mouse.ty = -(e.clientY / innerHeight) * 2 + 1;
-    mouse.last = performance.now();
+    if (e.pointerType !== 'mouse' && e.pointerType !== 'pen') return;
+    const now = performance.now();
+    mouse.lx = (e.clientX / innerWidth) * 2 - 1;
+    mouse.ly = -(e.clientY / innerHeight) * 2 + 1;
+    mouse.last = now;
+    if (drag.on && e.pointerId === drag.id) {
+      const k = 1 / Math.max(140, radiusPx());   // one radius of travel turns about one radian
+      const dYaw = (e.clientX - drag.x) * k, dTilt = (e.clientY - drag.y) * k;
+      yaw += dYaw;
+      tilt = THREE.MathUtils.clamp(tilt + dTilt, -TILT_MAX, TILT_MAX);
+      const dts = Math.max(0.008, (now - drag.t) / 1000);
+      vYaw = 0.6 * vYaw + 0.4 * dYaw / dts;
+      vTilt = 0.6 * vTilt + 0.4 * dTilt / dts;
+      drag.x = e.clientX; drag.y = e.clientY; drag.t = now;
+      return;
+    }
+    mouse.tx = mouse.lx; mouse.ty = mouse.ly;      // parallax follows the pointer between drags
+    body.classList.toggle('can-grab', grabbable(e));
   }, { passive: true });
+  function endDrag(e) {
+    if (!drag.on || (e && e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+    drag.on = false;
+    if (performance.now() - drag.t > 90) vYaw = vTilt = 0;   // held still before letting go
+    vYaw = THREE.MathUtils.clamp(vYaw, -6, 6);
+    vTilt = THREE.MathUtils.clamp(vTilt, -4, 4);
+    body.classList.remove('grabbing');
+  }
+  addEventListener('pointerup', endDrag);
+  addEventListener('pointercancel', endDrag);
+  addEventListener('blur', () => endDrag());
 
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight;
@@ -384,7 +289,8 @@ function main() {
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
-    shared.uAspect.value = w / h;
+    uniforms.uAspect.value = w / h;
+    unit = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z);
     measureFits();
   }
 
@@ -392,7 +298,6 @@ function main() {
   function measureFits() {
     fits = {};
     const W = innerWidth, H = innerHeight;
-    const unit = H / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z);
     if (small()) {
       // phones: the hero manifold sits in the band between the top bar and the name
       const el = document.querySelector('.hero-inner');
@@ -438,32 +343,26 @@ function main() {
     const k = 1 - Math.exp(-dt * 2.4);
     for (const key of ['x', 'y', 's']) lay[key] += (target[key] - lay[key]) * k;
     lay.o += (target.o * dim - lay.o) * k;
-    if (lay.o < 0.004 && target.o === 0) return;   // hidden: skip the draw
 
     if (mix < 1) { mix = Math.min(1, mix + dt / (reduceMotion ? 0.8 : 2.4)); if (mix === 1) from = to; }
-    const isEarth = to === 'earth' && mix > 0.6;
-    phase += dt * flowRate * (to === 'earth' ? 0.35 : 1);
+    phase += dt * flowRate;
 
     // pointer: parallax and lens
     mouse.x += (mouse.tx - mouse.x) * (1 - Math.exp(-dt * 3));
     mouse.y += (mouse.ty - mouse.y) * (1 - Math.exp(-dt * 3));
-    const active = performance.now() - mouse.last < 1600 ? 1 : 0;
-    shared.uLens.value += (active * (reduceMotion ? 0.3 : 1) - shared.uLens.value) * (1 - Math.exp(-dt * 4));
-    shared.uMouse.value.set(mouse.tx, mouse.ty);
-    shared.uShift.value.set(lay.x, lay.y);
+    const active = drag.on || performance.now() - mouse.last < 1600 ? 1 : 0;
+    uniforms.uLens.value += (active * (reduceMotion ? 0.3 : 1) - uniforms.uLens.value) * (1 - Math.exp(-dt * 4));
+    uniforms.uMouse.value.set(mouse.lx, mouse.ly);
+    uniforms.uShift.value.set(lay.x, lay.y);
 
-    // orientation: free spin, or turn Brisbane towards the reader on arrival at the Earth
-    if (earthAlign) {
-      const p = home.clone();
-      const face = -Math.atan2(p.x, p.z) + 0.3;
-      const twoPi = Math.PI * 2;
-      let d = ((face - yaw) % twoPi + twoPi * 1.5) % twoPi - Math.PI;
-      yaw += d * (1 - Math.exp(-dt * 1.6));
-      tilt += (EARTH_TILT - tilt) * (1 - Math.exp(-dt * 1.6));
-      if (Math.abs(d) < 0.01 || to !== 'earth') earthAlign = false;
-    } else {
-      yaw += dt * spin * (to === 'earth' ? 0.2 : 1);
-      tilt += ((to === 'earth' ? EARTH_TILT : 0.42) - tilt) * (1 - Math.exp(-dt * 1.2));
+    // orientation: free spin plus whatever momentum a drag left behind;
+    // the tilt drifts slowly back to rest once the surface is let go
+    if (!drag.on) {
+      yaw += dt * (spin + vYaw);
+      tilt = THREE.MathUtils.clamp(tilt + dt * vTilt, -TILT_MAX, TILT_MAX);
+      const decay = Math.exp(-dt * 2.2);
+      vYaw *= decay; vTilt *= decay;
+      tilt += (TILT - tilt) * (1 - Math.exp(-dt * 0.3));
     }
     world.rotation.set(tilt + mouse.y * 0.12, yaw + mouse.x * 0.25, 0);
     world.scale.setScalar(lay.s);
@@ -474,21 +373,6 @@ function main() {
     uniforms.uB.value = MANIFOLDS[to].id;
     uniforms.uMix.value = mix;
     uniforms.uOpacity.value = lay.o;
-
-    const globeA = (isEarth ? 1 : 0) * lay.o;
-    for (const m of [arcMat, dotMat, pulseMat]) {
-      m.uniforms.uAlpha.value += ((m === arcMat ? 0.55 : 1) * globeA - m.uniforms.uAlpha.value) * (1 - Math.exp(-dt * 2));
-    }
-    globe.visible = dotMat.uniforms.uAlpha.value > 0.003;
-    if (globe.visible && pulseGeom) {
-      const arr = pulseGeom.attributes.position.array;
-      arcs.forEach((a, i) => {
-        const s = (a.offset + t * a.speed) % 1;
-        const v = a.pts[Math.min(a.pts.length - 1, Math.floor(s * (a.pts.length - 1)))];
-        arr[i * 3] = v.x; arr[i * 3 + 1] = v.y; arr[i * 3 + 2] = v.z;
-      });
-      pulseGeom.attributes.position.needsUpdate = true;
-    }
 
     renderer.render(scene, camera);
     if (first) { canvas.classList.add('ready'); first = false; }

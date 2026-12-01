@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Eslam Zaher</title>
-  <meta name="description" content="Eslam Zaher, PhD candidate at The University of Queensland. Riemannian-geometric foundations for AI interpretability: manifold attributions, perceptual geodesics, and the geometry of sparse-autoencoder scaling laws.">
+  <meta name="description" content="Eslam Zaher, PhD student in the School of Mathematics and Physics at The University of Queensland. Geometry for interpretability and AI safety.">
   <meta name="google-site-verification" content="XXjK99sZKdpFN8kxwbglvDK8Gbhanfx-QfZGGG_TU1M" />
   <meta name="theme-color" content="#08090d">
   <meta property="og:title" content="Eslam Zaher">
-  <meta property="og:description" content="Riemannian-geometric foundations for AI interpretability.">
+  <meta property="og:description" content="Geometry for interpretability and AI safety.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://eszaher.github.io/">
   <meta property="og:image" content="https://eszaher.github.io/assets/img/og.jpg">
@@ -35,25 +35,22 @@
   <header class="topbar">
     <a class="mark" href="#top" aria-label="Back to top">E<span>·</span>Z</a>
     <nav class="toc" aria-label="Sections">
-      <a href="#about"><i>U₁</i>About</a>
-      <a href="#publications"><i>U₂</i>Papers</a>
-      <a href="#geodesic"><i>U₃</i>Geodesic</a>
-      <a href="#trajectory"><i>U₄</i>Trajectory</a>
-      <a href="#talks"><i>U₅</i>Talks</a>
-      <a href="#readers"><i>U₆</i>Readers</a>
+      <a href="#about">About</a>
+      <a href="#publications">Publications</a>
+      <a href="#talks">Talks</a>
+      <a href="files/Resume_EslamZaher.pdf" target="_blank" rel="noopener">CV</a>
     </nav>
   </header>
 
   <main id="top">
-    <!-- U0 · hero -->
     <section class="hero chart" data-manifold="klein">
       <div class="hero-inner">
-        <p class="eyebrow">PhD candidate · Mathematics &amp; Physics · The University of Queensland</p>
+        <p class="eyebrow">PhD student · Mathematics &amp; Physics · The University of Queensland</p>
         <h1 class="name">Eslam <em>Zaher</em></h1>
-        <p class="lede">I work on the geometry of learned representations. My thesis develops Riemannian-geometric foundations for AI interpretability, so that attributions, counterfactuals and features are computed on the manifolds where data and representations live.</p>
+        <p class="lede">I study the geometry of learned representations and use it to explain and steer neural networks.</p>
         <ul class="links">
           <li><a href="#publications">Publications</a></li>
-          <li><a href="files/Resume_EslamZaher.pdf">CV</a></li>
+          <li><a href="files/Resume_EslamZaher.pdf" target="_blank" rel="noopener">CV</a></li>
           <li><a href="https://scholar.google.com/citations?user=xbVfDVsAAAAJ&amp;hl=en">Scholar</a></li>
           <li><a href="https://github.com/eszaher">GitHub</a></li>
           <li><a href="https://www.linkedin.com/in/eslam-zaher/">LinkedIn</a></li>
@@ -61,44 +58,30 @@
         </ul>
         <p class="now"><span>Now</span> ML Research Intern at QIMR Berghofer, and presenting <em>The Geometric Wall</em> at NeurIPS 2026 in Sydney.</p>
       </div>
-      <button class="hud" id="hud" type="button" title="Change manifold">
+      <button class="hud" id="hud" type="button" title="Change the surface">
         <span class="hud-name" id="hud-name">Klein bottle</span>
         <span class="hud-inv" id="hud-inv">χ = 0 · non-orientable</span>
-        <span class="hud-hint">tap to change the manifold</span>
+        <span class="hud-hint">click to change the surface · drag it to rotate</span>
       </button>
       <a class="scroll-cue" href="#about" aria-label="Scroll to About"><span></span></a>
     </section>
 
-    <!-- U1 · about -->
     <section id="about" class="chart" data-manifold="torus">
-      <div class="chart-label"><i>U₁</i> About</div>
+      <div class="chart-label">About</div>
       <div class="about-grid">
         <figure class="portrait">
           <img src="images/Eslam_Zaher.jpg" alt="Portrait of Eslam Zaher" width="958" height="1280" loading="lazy">
         </figure>
         <div class="prose">
-          <p>I am a doctoral candidate at <a href="https://www.uq.edu.au/">The University of Queensland</a>, advised by <a href="https://people.smp.uq.edu.au/FredRoosta/">Fred Roosta</a>, Maciej Trzaskowski and <a href="https://researchers.uq.edu.au/researcher/16084">Quan Nguyen</a>, and affiliated with the Centre for Information Resilience (CIRES). I expect to submit my thesis, <em>Riemannian-Geometric Foundations for AI Interpretability</em>, in early 2027.</p>
-          <p>My research treats the objects of interpretability as geometric objects. Attribution paths, counterfactual trajectories and sparse-autoencoder features live on curved spaces, and Riemannian geometry gives explanations that stay on the data manifold, resist adversarial manipulation and obey predictive scaling laws.</p>
-          <p>I also bring interpretability to science and industry: the genomics of neurodegenerative disease and the spatial multi-omics of melanoma at QIMR Berghofer, and calibrated Bayesian vision for vaccine manufacturing with Profenso AI and Vaxxas.</p>
+          <p>I am a final-year PhD student in the School of Mathematics and Physics at The University of Queensland, where I am supervised by <a href="https://people.smp.uq.edu.au/FredRoosta/">Fred Roosta</a>, Maciej Trzaskowski and Quan Nguyen. I am also affiliated with the Centre for Information Resilience (CIRES). My research brings geometry to interpretability and AI safety.</p>
+          <p>I study how vision and language models organise what they learn, and how that organisation can be used to explain and steer them. Geometry is the common thread in my work. I use it to understand how the structure induced by a model’s predictions and representations affects how we can explain the model and intervene on it. I am especially interested in whether safety-relevant behaviours such as deception or misalignment leave a consistent geometric signature, and whether interventions that respect this geometry can make capable models easier to understand and to control.</p>
+          <p>My earlier work developed Riemannian-geometric methods for interpreting generative vision models, including <em>Manifold Integrated Gradients</em> (ICML 2024) and <em>Counterfactual Explanations on Robust Perceptual Geodesics</em> (ICLR 2026). More recently I have been working on mechanistic interpretability of language models, where I study the structure of features and circuits and how it is reflected in the geometry of representation and weight spaces.</p>
         </div>
       </div>
-
-      <h3 class="sub">An atlas of research interests</h3>
-      <p class="sub-note">Each interest is a chart. Hover one to see the charts it overlaps.</p>
-      <ol class="atlas" id="atlas">
-        <li data-i="1" data-overlaps="2 3 5"><span class="phi">φ₁ : U₁ → ℝⁿ</span><h4>Geometry of representations</h4><p>Pullback metrics, geodesics, curvature and intrinsic dimension of learned manifolds.</p></li>
-        <li data-i="2" data-overlaps="1 4 6"><span class="phi">φ₂ : U₂ → ℝⁿ</span><h4>Attribution and counterfactuals</h4><p>Path attributions along geodesics and counterfactuals on robust perceptual geodesics.</p></li>
-        <li data-i="3" data-overlaps="1 4"><span class="phi">φ₃ : U₃ → ℝⁿ</span><h4>Sparse autoencoders and scaling</h4><p>How feature-manifold geometry sets layerwise scaling laws; structured priors for disentanglement.</p></li>
-        <li data-i="4" data-overlaps="2 3"><span class="phi">φ₄ : U₄ → ℝⁿ</span><h4>Mechanistic interpretability and safety</h4><p>Attribution for reasoning trajectories; probing and steering deceptive behaviour.</p></li>
-        <li data-i="5" data-overlaps="1 6"><span class="phi">φ₅ : U₅ → ℝⁿ</span><h4>Interpretability for discovery</h4><p>Latent representations of genomics and spatial multi-omics, read for biological mechanism.</p></li>
-        <li data-i="6" data-overlaps="2 5"><span class="phi">φ₆ : U₆ → ℝⁿ</span><h4>Uncertainty in deployed vision</h4><p>Bayesian deep learning with calibrated uncertainty for regulated manufacturing.</p></li>
-      </ol>
-      <p class="transition mono" id="transition" aria-live="polite">&nbsp;</p>
     </section>
 
-    <!-- U2 · publications -->
     <section id="publications" class="chart" data-manifold="swiss">
-      <div class="chart-label"><i>U₂</i> Publications</div>
+      <div class="chart-label">Publications</div>
 
       <h3 class="sub">Peer-reviewed</h3>
       <ol class="pubs">
@@ -129,7 +112,7 @@
             <h4>Manifold Integrated Gradients: Riemannian Geometry for Feature Attribution</h4>
             <p class="authors"><b>Eslam Zaher</b>, Maciej Trzaskowski, Quan Nguyen, Fred Roosta</p>
             <p class="abstract">Integrated Gradients averages gradients along a straight line that leaves the data manifold. Manifold Integrated Gradients integrates along geodesics of the Riemannian manifold learned by a variational autoencoder, which yields attributions that are more perceptually aligned and more robust to targeted attributional attacks.</p>
-            <p class="pub-links"><a href="https://arxiv.org/abs/2405.09800">arXiv</a><a href="https://proceedings.mlr.press/v235/zaher24a.html">PMLR</a><a href="https://github.com/eszaher/Manifold-Integrated-Gradients">Code</a><a href="#geodesic">Interactive</a><button class="bib" type="button" data-bib="mig">BibTeX</button></p>
+            <p class="pub-links"><a href="https://arxiv.org/abs/2405.09800">arXiv</a><a href="https://proceedings.mlr.press/v235/zaher24a.html">PMLR</a><a href="https://github.com/eszaher/Manifold-Integrated-Gradients">Code</a><button class="bib" type="button" data-bib="mig">BibTeX</button></p>
           </div>
         </li>
       </ol>
@@ -157,84 +140,8 @@
       </ol>
     </section>
 
-    <!-- U3 · geodesic demo -->
-    <section id="geodesic" class="chart" data-manifold="none">
-      <div class="chart-label"><i>U₃</i> A geodesic under a pullback metric</div>
-      <div class="geo-grid">
-        <div class="prose geo-text">
-          <p>The surface is the image of a smooth map <span class="m">f : ℝ² → ℝ³</span>, the role a decoder plays in a variational autoencoder. The dashed curve is a straight segment in the latent chart, carried onto the surface by <span class="m">f</span>. The solid curve is a geodesic of the pullback metric <span class="m">g = J<sub>f</sub><sup>⊤</sup>J<sub>f</sub></span>, found by minimising the discrete path energy <span class="m">Σ<sub>k</sub> ‖f(z<sub>k+1</sub>) − f(z<sub>k</sub>)‖²</span>.</p>
-          <p>Manifold Integrated Gradients integrates attributions along curves of this kind, and Perceptual Counterfactual Geodesics builds counterfactuals along them.</p>
-          <dl class="readout mono">
-            <div><dt>L(straight)</dt><dd id="len-straight">·</dd></div>
-            <div><dt>L(geodesic)</dt><dd id="len-geo">·</dd></div>
-            <div><dt>ratio</dt><dd id="len-ratio">·</dd></div>
-          </dl>
-          <div class="geo-controls">
-            <button type="button" id="geo-reshape">Reshape surface</button>
-            <button type="button" id="geo-toggle" aria-pressed="true">Straight path</button>
-          </div>
-          <p class="hint">Drag <span class="m">x′</span> and <span class="m">x</span> across the surface. Drag elsewhere to turn it.</p>
-        </div>
-        <div class="geo-stage">
-          <canvas id="geo-canvas" aria-label="Interactive surface with a draggable geodesic"></canvas>
-          <span class="geo-label" id="lab-a">x′</span>
-          <span class="geo-label" id="lab-b">x</span>
-        </div>
-      </div>
-    </section>
-
-    <!-- U4 · trajectory -->
-    <section id="trajectory" class="chart" data-manifold="trefoil">
-      <div class="chart-label"><i>U₄</i> Trajectory</div>
-      <ol class="worldline">
-        <li>
-          <time>Sep 2026 · now</time>
-          <h4>QIMR Berghofer Medical Research Institute <span>Brisbane</span></h4>
-          <p class="role">ML Research Intern, Genomics and Machine Learning Lab</p>
-          <p>Multi-modal latent representations of spatial multi-omics data that model cellular microenvironments, with interpretability methods for the cellular dynamics and biological mechanisms of melanoma.</p>
-        </li>
-        <li>
-          <time>Dec 2025 · Aug 2026</time>
-          <h4>Profenso AI <span>Brisbane</span></h4>
-          <p class="role">PhD Intern, Core AI Engineering</p>
-          <p>Led the design and deployment of a production machine-learning system for automated quality control of vaccine microneedle patches, in an industrial research collaboration with Vaxxas. Built the Bayesian deep-learning framework for per-needle coating estimation with calibrated uncertainty.</p>
-        </li>
-        <li>
-          <time>Feb 2025 · May 2026</time>
-          <h4>Supervised Program for Alignment Research <span>Berkeley, remote</span></h4>
-          <p class="role">Research Fellow</p>
-          <p>Spring 2026: attribution methods for LLM reasoning trajectories and automated pipelines for probing and steering deceptive behaviour, with Uzay Macar (Anthropic). Spring 2025: structured priors for sparse and variational autoencoders and the geometry of feature manifolds, with Yuxiao Li.</p>
-        </li>
-        <li>
-          <time>Apr 2024 · Aug 2026</time>
-          <h4>QIMR Berghofer Medical Research Institute <span>Brisbane</span></h4>
-          <p class="role">Visiting Student, Genomics, Imaging and AI Lab</p>
-          <p>Interpretability of neural models for neurodegenerative disease research with Professor Puya Gharahkhani’s team.</p>
-        </li>
-        <li class="major">
-          <time>Apr 2023 · Feb 2027</time>
-          <h4>The University of Queensland <span>Brisbane</span></h4>
-          <p class="role">PhD, School of Mathematics &amp; Physics</p>
-          <p>Thesis: <em>Riemannian-Geometric Foundations for AI Interpretability</em>. Advised by Fred Roosta, Maciej Trzaskowski and Quan Nguyen.</p>
-        </li>
-        <li>
-          <time>Jan 2022 · Jan 2023</time>
-          <h4>Pulse by Solutions <span>Cairo</span></h4>
-          <p class="role">Associate Data Scientist</p>
-          <p>Large-scale data and machine-learning pipelines on distributed frameworks, and MLOps tooling for artefact tracking, model versioning and monitoring.</p>
-        </li>
-        <li class="major">
-          <time>Sep 2016 · Jul 2021</time>
-          <h4>Zewail University of Science and Technology <span>Cairo</span></h4>
-          <p class="role">B.Sc. Communications and Information Engineering</p>
-          <p>Concentration in AI Engineering. GPA 3.71 / 4.0, cum laude.</p>
-        </li>
-      </ol>
-    </section>
-
-    <!-- U5 · talks, teaching, service -->
     <section id="talks" class="chart" data-manifold="enneper" data-dim="0.5">
-      <div class="chart-label"><i>U₅</i> Talks, teaching and service</div>
+      <div class="chart-label">Talks, teaching and service</div>
       <div class="cols">
         <div>
           <h3 class="sub">Talks</h3>
@@ -243,7 +150,7 @@
             <li><b>Posters</b>, ICML 2024; ICLR 2026; Mechanistic Interpretability Workshop, ICML 2026; NeurIPS 2026, Sydney</li>
             <li><b>Seminars</b>, Mathematical Aspects of Machine Learning Seminar, UQ School of Mathematics &amp; Physics (regular speaker)</li>
             <li><b>Symposia</b>, CIRES Roadshow, Centre for Information Resilience</li>
-            <li><b>Schools</b>, AMSI Summer School on Bayesian Inference &amp; Optimization, ANU, 2024; AMSI Winter School on Modelling Our Changing Biosphere, UQ, 2023</li>
+            <li><b>Schools</b>, AMSI Summer School on Bayesian Inference &amp; Optimization, ANU, 2024; AMSI Winter School on Modelling Our Changing Biosphere, QUT, 2023</li>
           </ul>
         </div>
         <div>
@@ -259,33 +166,10 @@
         </div>
       </div>
     </section>
-
-    <!-- U6 · readers + contact -->
-    <section id="readers" class="chart" data-manifold="earth">
-      <div class="chart-label"><i>U₆</i> Readers, mapped to S²</div>
-      <div class="readers-grid">
-        <div class="prose">
-          <p>Every arc on the globe is a great circle, the geodesic of the round sphere, drawn from a reader’s country to Brisbane. Visits are counted by <a href="https://www.goatcounter.com/">GoatCounter</a>, which uses no cookies, and only the totals per country are published here.</p>
-          <p class="readers-summary mono" id="readers-summary">Loading the map of readers…</p>
-          <ol class="countries mono" id="countries"></ol>
-        </div>
-        <div class="contact">
-          <h3 class="sub">Correspondence</h3>
-          <p><a class="email" href="mailto:e.zaher@uq.edu.au">e.zaher@uq.edu.au</a></p>
-          <p class="muted">School of Mathematics &amp; Physics<br>The University of Queensland, Brisbane</p>
-          <ul class="links">
-            <li><a href="files/Resume_EslamZaher.pdf">CV</a></li>
-            <li><a href="https://scholar.google.com/citations?user=xbVfDVsAAAAJ&amp;hl=en">Scholar</a></li>
-            <li><a href="https://github.com/eszaher">GitHub</a></li>
-            <li><a href="https://www.linkedin.com/in/eslam-zaher/">LinkedIn</a></li>
-          </ul>
-        </div>
-      </div>
-    </section>
   </main>
 
   <footer class="foot">
-    <p>© 2026 Eslam Zaher. This page is an atlas of six charts over one manifold, drawn with three.js.</p>
+    <p>© 2026 Eslam Zaher · School of Mathematics &amp; Physics, The University of Queensland, Brisbane</p>
   </footer>
 
   <dialog id="bib-dialog">
@@ -299,9 +183,8 @@
   </dialog>
 
   <script type="module" src="assets/js/manifold.js"></script>
-  <script type="module" src="assets/js/geodesic.js"></script>
   <script type="module" src="assets/js/site.js"></script>
-  <!-- Visitor counter: replace "eszaher" with your GoatCounter code if it differs. -->
+  <!-- Visit counter (no cookies). Locations are visible on the GoatCounter dashboard. -->
   <script data-goatcounter="https://eszaher.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
