@@ -90,7 +90,7 @@
             <p class="venue"><span class="tag">NeurIPS 2026 · Main</span><span class="tag hl">Spotlight · Mech Interp Workshop, ICML 2026</span></p>
             <h4>The Geometric Wall: Manifold Structure Predicts Layerwise Sparse Autoencoder Scaling Laws</h4>
             <p class="authors"><b>Eslam Zaher</b>, Maciej Trzaskowski, Quan Nguyen, Fred Roosta</p>
-            <p class="abstract">Sparse-autoencoder scaling laws are usually measured at a single layer. Fitting 844 Gemma Scope checkpoints across 68 layers of Gemma 2 2B and 9B, we show that the width exponent varies with depth and that manifold geometry, through curvature and intrinsic dimension, predicts this variation with coefficients that transfer between the two models.</p>
+            <p class="abstract">Sparse autoencoders reconstruct model activations as sparse combinations of dictionary atoms, and their reconstruction error varies sharply across layers in ways that scaling laws fitted at a single layer do not explain. We argue that this variation reflects the changing geometry of activation manifolds with depth. Fitting per-layer scaling laws to 844 Gemma Scope SAEs spanning all 68 layers of Gemma 2 2B and 9B, we find that manifold geometry predicts the per-layer width-scaling exponent in both models. A controlled experiment on synthetic manifolds shows that intrinsic dimension governs how quickly reconstruction improves with dictionary width, while curvature governs the error that remains at the largest width. SAEs therefore meet a geometric wall set by the manifold they reconstruct.</p>
             <p class="pub-links"><a href="https://arxiv.org/abs/2605.09887">arXiv</a><a href="https://github.com/eszaher/The-Geometric-Wall-in-SAEs">Code</a><a href="https://neurips.cc/virtual/2026/poster/155185">NeurIPS</a><button class="bib" type="button" data-bib="wall">BibTeX</button></p>
           </div>
         </li>
@@ -100,7 +100,7 @@
             <p class="venue"><span class="tag">ICLR 2026</span></p>
             <h4>Counterfactual Explanations on Robust Perceptual Geodesics</h4>
             <p class="authors"><b>Eslam Zaher</b>, Maciej Trzaskowski, Quan Nguyen, Fred Roosta</p>
-            <p class="abstract">Counterfactual explanations tend to exploit the metric they are optimised under and drift off the data manifold. Perceptual Counterfactual Geodesics construct counterfactuals as geodesics of a Riemannian metric induced by robust vision features, which keeps the path perceptually meaningful and exposes failure modes that standard metrics miss.</p>
+            <p class="abstract">Counterfactual explanations found by optimisation in a latent space depend on the choice of distance metric, which decides whether a perturbation is semantically meaningful or adversarial. Existing methods adopt flat or misaligned geometries and produce off-manifold artefacts, semantic drift or adversarial collapse. We introduce Perceptual Counterfactual Geodesics (PCG), which construct counterfactuals by tracing geodesics under a Riemannian metric induced from robust vision features. This metric aligns with human perception and penalises brittle directions, so the resulting transitions are smooth, remain on the data manifold and are semantically valid. On three vision datasets, PCG outperforms the baselines and reveals failure modes that standard metrics hide.</p>
             <p class="pub-links"><a href="https://arxiv.org/abs/2601.18678">arXiv</a><a href="https://proceedings.iclr.cc/paper_files/paper/2026/hash/d5fdd0d3c5307d66110f5b8ac0bd9136-Abstract-Conference.html">Proceedings</a><a href="https://github.com/eszaher/Counterfactual-Explanations-on-Robust-Perceptual-Geodesics">Code</a><button class="bib" type="button" data-bib="pcg">BibTeX</button></p>
           </div>
         </li>
@@ -110,7 +110,7 @@
             <p class="venue"><span class="tag">ICML 2024</span></p>
             <h4>Manifold Integrated Gradients: Riemannian Geometry for Feature Attribution</h4>
             <p class="authors"><b>Eslam Zaher</b>, Maciej Trzaskowski, Quan Nguyen, Fred Roosta</p>
-            <p class="abstract">Integrated Gradients averages gradients along a straight line that leaves the data manifold. Manifold Integrated Gradients integrates along geodesics of the Riemannian manifold learned by a variational autoencoder, which yields attributions that are more perceptually aligned and more robust to targeted attributional attacks.</p>
+            <p class="abstract">Integrated Gradients is a widely used feature attribution method for deep networks, yet on vision models it produces noisy attributions and is vulnerable to adversarial attributional attacks. We adapt path-based attribution so that the integration path follows the intrinsic geometry of the data manifold, which we learn with deep generative models. On several real-world image datasets, integrating along geodesics of this Riemannian manifold gives more perceptually intuitive explanations and substantially increases robustness to targeted attributional attacks.</p>
             <p class="pub-links"><a href="https://arxiv.org/abs/2405.09800">arXiv</a><a href="https://proceedings.mlr.press/v235/zaher24a.html">PMLR</a><a href="https://github.com/eszaher/Manifold-Integrated-Gradients">Code</a><button class="bib" type="button" data-bib="mig">BibTeX</button></p>
           </div>
         </li>
@@ -123,7 +123,7 @@
           <div class="pub-body">
             <p class="venue"><span class="tag">Under review · Nature Communications</span></p>
             <h4>Gene Discovery Using Deep Learning-Derived Optic Nerve Integrity Phenotypes</h4>
-            <p class="authors">Asma M. Aman*, <b>Eslam Zaher</b>*, Santiago Diaz-Torres, et al. <span class="muted">(* equal contribution)</span></p>
+            <p class="authors">Asma M. Aman, <b>Eslam Zaher</b>, Santiago Diaz-Torres, et al.</p>
             <p class="pub-links"><a href="https://doi.org/10.64898/2026.09.08.26362398">medRxiv</a></p>
           </div>
         </li>
@@ -153,13 +153,9 @@
           </ul>
         </div>
         <div>
-          <h3 class="sub">Teaching and mentoring</h3>
+          <h3 class="sub">Teaching and service</h3>
           <ul class="plain">
-            <li><b>Research mentor</b> to an MPhil student working on AI safety, The University of Queensland (current)</li>
             <li><b>Casual tutor</b>, COMP3702 Artificial Intelligence, School of EECS, The University of Queensland, 2023</li>
-          </ul>
-          <h3 class="sub">Service</h3>
-          <ul class="plain">
             <li><b>Reviewer</b> for NeurIPS, ICML, ICLR and Transactions on Machine Learning Research</li>
           </ul>
         </div>
