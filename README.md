@@ -8,7 +8,7 @@ The page is static HTML with two ES modules and no build step.
 | --- | --- |
 | `index.html` | content |
 | `assets/css/site.css` | typography and layout |
-| `assets/js/manifold.js` | the background: a regular lattice of dots on a surface that morphs between a Klein bottle, a Swiss roll and an Enneper surface as the reader scrolls. Each dot is shaded as a small metal bead that reflects a studio fixed to the camera, and its bronze tint follows the angle between the surface normal and the line of sight, deep bronze where the surface faces the viewer and pale gold at the silhouette. With `?wire` at the end of the page URL the surface is drawn instead as bronze wires along its coordinate lines, with the wires behind it drawn faintly. The surface can be dragged to rotate, and a click on it moves to the next surface |
+| `assets/js/manifold.js` | the background: a surface that morphs, as the reader scrolls, between a Klein bottle, Boy's surface, a Hopf torus, a trefoil tube, a section of the quintic Calabi-Yau threefold, a torus and an Enneper surface. It is drawn as a triangle mesh in wire, after the wireframe style of Manifold Studio, and each wire takes its colour from a bronze colour map of the Gaussian curvature of the surface, from deep bronze to pale gold. The vertex shader computes the curvature by central differences, and the map is spread over each surface by the 10th, 50th and 90th percentiles of its curvature. The wires behind the surface are drawn faintly. With `?dots` at the end of the page URL the surface is drawn instead as a lattice of metal beads tinted by viewing angle. The surface can be dragged to rotate, and a click on it moves to the next surface |
 | `assets/js/site.js` | section tracking, BibTeX, reveal on scroll |
 | `files/Resume_EslamZaher.pdf` | the CV linked from the page |
 
@@ -23,7 +23,7 @@ Visits are counted by [GoatCounter](https://www.goatcounter.com/), which sets no
 ## Local preview
 
 ```sh
-python3 -m http.server 8000
+python3 -m http.server 8766
 ```
 
-Then open http://localhost:8000. GoatCounter ignores visits from localhost.
+Then open http://localhost:8766. GoatCounter ignores visits from localhost.
