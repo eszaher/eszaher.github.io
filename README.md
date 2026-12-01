@@ -14,6 +14,8 @@ The page is static HTML with two ES modules and no build step.
 
 three.js r160 is loaded from jsDelivr through the import map in `index.html`.
 
+The stylesheet and both scripts are linked with a version tag (`?v=...`) because GitHub Pages lets browsers reuse files for ten minutes. Change the tag in `index.html` whenever a CSS or JS file changes, so a reload fetches the new file.
+
 ## Visits
 
 Visits are counted by [GoatCounter](https://www.goatcounter.com/), which sets no cookies. The counts, including the country of each visit, are shown on the GoatCounter dashboard and are not published on the page. Until a GoatCounter site with the code `eszaher` exists, the counter request fails harmlessly. To use another code, change the `data-goatcounter` URL at the end of `index.html`.
