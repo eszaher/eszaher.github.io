@@ -3,8 +3,8 @@
 // shader maps them onto the active surface, so a morph is a mix of two
 // parametrisations. Each dot is a small metal bead: it reflects a studio fixed to the
 // camera (horizon, softboxes, rim light) through Schlick Fresnel, and its metal tint
-// follows the angle between the surface normal and the line of sight, indigo where
-// the surface faces the viewer and gold at the silhouette.
+// is bronze that follows the angle between the surface normal and the line of sight,
+// deep bronze where the surface faces the viewer and pale gold at the silhouette.
 // The surface turns on its own, can be dragged with a mouse or pen, and a click
 // on it moves to the next surface.
 import * as THREE from 'three';
@@ -103,16 +103,11 @@ vec3 at(vec2 p, float m) {
   if (m >= 1.0) return surf(uB, p);
   return mix(surf(uA, p), surf(uB, p), m);
 }
-// face-on to grazing: indigo, violet, magenta, coral, amber, pale gold
+// bronze tint, face-on to grazing: deep bronze, bronze, pale gold
 vec3 ramp(float t) {
-  vec3 c0 = vec3(0.20, 0.12, 0.52), c1 = vec3(0.36, 0.16, 0.70), c2 = vec3(0.64, 0.20, 0.64);
-  vec3 c3 = vec3(0.91, 0.34, 0.36), c4 = vec3(0.98, 0.60, 0.26), c5 = vec3(0.99, 0.88, 0.56);
-  t = clamp(t, 0.0, 1.0) * 5.0;
-  if (t < 1.0) return mix(c0, c1, t);
-  if (t < 2.0) return mix(c1, c2, t - 1.0);
-  if (t < 3.0) return mix(c2, c3, t - 2.0);
-  if (t < 4.0) return mix(c3, c4, t - 3.0);
-  return mix(c4, c5, t - 4.0);
+  vec3 c0 = vec3(0.68, 0.35, 0.14), c1 = vec3(0.80, 0.48, 0.21), c2 = vec3(0.96, 0.79, 0.51);
+  t = clamp(t, 0.0, 1.0) * 2.0;
+  return t < 1.0 ? mix(c0, c1, t) : mix(c1, c2, t - 1.0);
 }
 
 void main() {
@@ -136,7 +131,7 @@ void main() {
   vec3 nv = normalize(normalMatrix * n), vv = normalize(-mv.xyz);
   if (dot(nv, vv) < 0.0) nv = -nv;                        // two-sided: light the side we see
   vN = nv; vV = vv;
-  vTint = ramp(pow(1.0 - dot(nv, vv), 1.1));              // anodised tint, by viewing angle
+  vTint = ramp(pow(1.0 - dot(nv, vv), 1.1));              // metal tint, by viewing angle
   float depth = -mv.z;
   vShade = (0.55 + 0.45 * smoothstep(7.5, 3.6, depth)) * (1.0 + 0.35 * lens);
   vSize = max(uDot * uPx * uPR * (5.4 / depth) * (1.0 + 0.4 * lens), 2.0);   // at least two device pixels, so a dot stays round
@@ -168,8 +163,8 @@ void main() {
   vec3 n = normalize(vN + 0.2 * vec3(2.0 * c.x, -2.0 * c.y, 0.0));
   vec3 v = normalize(vV);
   float cv = clamp(dot(n, v), 0.0, 1.0);
-  vec3 tint = pow(vTint, vec3(1.4));
-  vec3 f0 = 0.92 * tint / max(max(tint.r, tint.g), tint.b);   // a bright, saturated, coloured metal
+  vec3 tint = pow(vTint, vec3(2.2));                          // sRGB tint to linear reflectance
+  vec3 f0 = 0.92 * tint / max(max(tint.r, tint.g), tint.b);   // a bright, coloured metal
   vec3 F = f0 + (1.0 - f0) * 0.35 * pow(1.0 - cv, 5.0);       // Schlick Fresnel, softened so coloured metal keeps its hue
   vec3 col = (studio(reflect(-v, n)) * F + 0.05 * f0) * vShade * 1.3;
   col = pow(1.0 - exp(-col), vec3(1.0 / 2.2));                 // exposure, then sRGB
