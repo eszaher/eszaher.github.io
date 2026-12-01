@@ -1,6 +1,8 @@
 // The background manifold.
-// Every particle carries chart coordinates (u, v) in [0,1]^2; the vertex shader
-// maps them onto the active surface, so a morph is a mix of two parametrisations.
+// The dots sit on a regular grid of chart coordinates (u, v) in [0,1]^2; the vertex
+// shader maps them onto the active surface, so a morph is a mix of two
+// parametrisations. Each dot is coloured by the angle between the surface normal and
+// the line of sight: indigo where the surface faces the viewer, gold at the silhouette.
 // The surface turns on its own, can be dragged with a mouse or pen, and a click
 // on it moves to the next surface.
 import * as THREE from 'three';
@@ -30,14 +32,15 @@ const TILT_MAX = 1.35;
 const NO_GRAB = 'a, button, input, textarea, select, label, dialog, p, h1, h2, h3, h4, li, dt, dd, figure, img, pre, .tag, .topbar, .profile';
 
 const VERT = /* glsl */`
-uniform float uTime, uPhase, uA, uB, uMix, uSize, uPR, uOpacity;
+uniform float uTime, uPhase, uA, uB, uMix, uDot, uPx, uPR, uOpacity;
 uniform vec2 uShift;
 uniform vec2 uMouse;
 uniform float uLens;
 uniform float uAspect;
-attribute vec4 aUV;              // u, v, seed, kind (0 scatter, 1 iso-v line, 2 iso-u line)
+uniform vec2 uStep;              // grid spacing in chart coordinates
+attribute vec3 aUV;              // u, v on a regular grid, and a random seed for the morph
 varying vec3 vColor;
-varying float vAlpha;
+varying float vSize;
 #define PI 3.14159265359
 #define TAU 6.28318530718
 
@@ -80,68 +83,73 @@ vec3 enneper(vec2 p) {           // minimal surface on a disc of radius 1.35
   vec3 q = vec3(a - a * a * a / 3.0 + a * b * b, b - b * b * b / 3.0 + b * a * a, a * a - b * b);
   return 0.52 * vec3(q.x, q.z, q.y);
 }
-vec3 sphere(vec2 p, float kind) {
-  // latitude circles evenly spaced; everything else uniform in area
-  float t = TAU * p.x;
-  float f = (kind > 0.5 && kind < 1.5) ? PI * p.y : acos(clamp(1.0 - 2.0 * p.y, -1.0, 1.0));
+vec3 sphere(vec2 p) {             // latitude circles evenly spaced
+  float t = TAU * p.x, f = PI * p.y;
   return 1.18 * vec3(-sin(f) * cos(t), cos(f), sin(f) * sin(t));
 }
-vec3 surf(float id, vec2 p, float kind) {
+vec3 surf(float id, vec2 p) {
   if (id < 0.5) return klein(p);
   if (id < 1.5) return torus(p);
   if (id < 2.5) return swiss(p);
   if (id < 3.5) return trefoil(p);
   if (id < 4.5) return enneper(p);
-  return sphere(p, kind);
+  return sphere(p);
 }
-vec3 palette(float t) {          // ink blue, ivory, brass; cyclic in u
-  vec3 c1 = vec3(0.42, 0.56, 0.84), c2 = vec3(0.94, 0.91, 0.86), c3 = vec3(0.86, 0.62, 0.32);
-  t = fract(t) * 3.0;
-  if (t < 1.0) return mix(c1, c2, t);
-  if (t < 2.0) return mix(c2, c3, t - 1.0);
-  return mix(c3, c1, t - 2.0);
+// a point of the morph from surface A to surface B, m in [0, 1]
+vec3 at(vec2 p, float m) {
+  if (m <= 0.0) return surf(uA, p);
+  if (m >= 1.0) return surf(uB, p);
+  return mix(surf(uA, p), surf(uB, p), m);
+}
+// face-on to grazing: indigo, violet, magenta, coral, amber, pale gold
+vec3 ramp(float t) {
+  vec3 c0 = vec3(0.20, 0.12, 0.52), c1 = vec3(0.36, 0.16, 0.70), c2 = vec3(0.64, 0.20, 0.64);
+  vec3 c3 = vec3(0.91, 0.34, 0.36), c4 = vec3(0.98, 0.60, 0.26), c5 = vec3(0.99, 0.88, 0.56);
+  t = clamp(t, 0.0, 1.0) * 5.0;
+  if (t < 1.0) return mix(c0, c1, t);
+  if (t < 2.0) return mix(c1, c2, t - 1.0);
+  if (t < 3.0) return mix(c2, c3, t - 2.0);
+  if (t < 4.0) return mix(c3, c4, t - 3.0);
+  return mix(c4, c5, t - 4.0);
 }
 
 void main() {
-  float seed = aUV.z, kind = aUV.w;
-  float spd = 0.02 * (0.35 + 0.65 * fract(seed * 13.7));
-  vec2 p = aUV.xy;
-  if (kind < 1.5) p.x = fract(p.x + uPhase * spd);   // stream along u
-  else            p.y = fract(p.y + uPhase * spd);   // meridians stream along v
+  float seed = aUV.z;
+  vec2 p = vec2(fract(aUV.x + uPhase * 0.006), aUV.y);   // the whole lattice slides slowly along u
 
-  // staggered morph: each particle leaves at its own moment and arcs outward
+  // staggered morph: each dot leaves at its own moment and arcs outward
   float m = clamp(uMix * 1.6 - seed * 0.6, 0.0, 1.0);
   m = m * m * (3.0 - 2.0 * m);
-  vec3 pos = mix(surf(uA, p, kind), surf(uB, p, kind), m);
+  vec3 pos = at(p, m);
+  // surface normal from forward differences in the chart, a third of a grid step apart
+  vec3 n = cross(at(p + vec2(0.35 * uStep.x, 0.0), m) - pos, at(p + vec2(0.0, 0.35 * uStep.y), m) - pos);
+  n = dot(n, n) > 1e-24 ? normalize(n) : normalize(pos + 1e-4);
   vec3 dir = normalize(pos + vec3(1e-4));
   pos += dir * sin(PI * m) * (0.18 + 0.4 * seed);
-  pos += dir * 0.012 * sin(uTime * 1.3 + seed * 40.0);
 
   vec4 mv = modelViewMatrix * vec4(pos, 1.0);
   float lens;
   gl_Position = warp(projectionMatrix * mv, lens);
 
+  float facing = abs(dot(normalize(normalMatrix * n), normalize(-mv.xyz)));
+  float g = pow(1.0 - facing, 1.1);
   float depth = -mv.z;
   float fade = smoothstep(7.5, 3.6, depth);
-  float isLine = kind > 0.5 ? 1.0 : 0.0;
-  vec3 col = palette(p.x + 0.22 * sin(TAU * p.y) + 0.03 * uTime);
-  col = mix(col, vec3(1.0, 0.95, 0.88), 0.35 * isLine);
-
-  float alpha = mix(0.5, 0.85, isLine);
-  alpha *= (0.35 + 0.65 * fade) * (1.0 + 1.6 * lens) * uOpacity;
-  vColor = col;
-  vAlpha = alpha;
-  gl_PointSize = uSize * uPR * (4.6 / depth) * (0.65 + 0.7 * fract(seed * 7.31)) * (1.0 + 0.5 * lens);
+  vec3 col = ramp(g) * (0.62 + 0.38 * fade) * (1.0 + 0.35 * lens);
+  // the dots are opaque; fading toward the page colour is the same as fading the layer
+  vColor = mix(vec3(0.031, 0.035, 0.051), min(col, vec3(1.0)), uOpacity);
+  vSize = max(uDot * uPx * uPR * (5.4 / depth) * (1.0 + 0.4 * lens), 2.0);   // at least two device pixels, so a dot stays round
+  gl_PointSize = vSize;
 }`;
 
 const FRAG = /* glsl */`
 varying vec3 vColor;
-varying float vAlpha;
+varying float vSize;
 void main() {
-  vec2 c = gl_PointCoord - 0.5;
-  float d = dot(c, c);
-  if (d > 0.25) discard;
-  gl_FragColor = vec4(vColor, smoothstep(0.25, 0.02, d) * vAlpha);
+  // round, opaque dot; alpha only sets the multisample coverage of its rim
+  float r = length(gl_PointCoord - 0.5);
+  if (r > 0.5) discard;
+  gl_FragColor = vec4(vColor, smoothstep(0.5, 0.5 - 1.2 / vSize, r));
 }`;
 
 function main() {
@@ -152,7 +160,7 @@ function main() {
 
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: false, alpha: false, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   } catch (err) {
     body.classList.add('no-webgl');
     return;
@@ -165,23 +173,20 @@ function main() {
   const world = new THREE.Group();
   scene.add(world);
 
-  // particles ---------------------------------------------------------------
-  const N = small() ? 26000 : 64000;
-  const aUV = new Float32Array(N * 4);
-  const ISO_V = 14, ISO_U = 18;
-  for (let i = 0; i < N; i++) {
-    const r = Math.random();
-    const kind = r < 0.62 ? 0 : r < 0.81 ? 1 : 2;
-    let u = Math.random(), v = Math.random();
-    if (kind === 1) v = (Math.floor(v * ISO_V) + 0.5) / ISO_V;
-    if (kind === 2) u = (Math.floor(u * ISO_U) + 0.5) / ISO_U;
-    aUV.set([u, v, Math.random(), kind], i * 4);
+  // dots on a regular grid ----------------------------------------------------
+  const [NU, NV] = small() ? [220, 160] : [300, 220];
+  const N = NU * NV;
+  const aUV = new Float32Array(N * 3);
+  for (let i = 0, k = 0; i < NU; i++) {
+    for (let j = 0; j < NV; j++, k += 3) {
+      aUV[k] = (i + 0.5) / NU; aUV[k + 1] = (j + 0.5) / NV; aUV[k + 2] = Math.random();
+    }
   }
   const geom = new THREE.BufferGeometry();
   geom.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 3), 3));
-  geom.setAttribute('aUV', new THREE.BufferAttribute(aUV, 4));
+  geom.setAttribute('aUV', new THREE.BufferAttribute(aUV, 3));
 
-  const pr = Math.min(devicePixelRatio || 1, small() ? 1.5 : 1.75);
+  const pr = Math.min(devicePixelRatio || 1, 2);
   const uniforms = {
     uShift: { value: new THREE.Vector2() },
     uMouse: { value: new THREE.Vector2(9, 9) },
@@ -189,11 +194,14 @@ function main() {
     uAspect: { value: 1 },
     uTime: { value: 0 }, uPhase: { value: 0 },
     uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 1 },
-    uSize: { value: small() ? 2.2 : 2.0 }, uPR: { value: pr }, uOpacity: { value: 1 },
+    uStep: { value: new THREE.Vector2(1 / NU, 1 / NV) },
+    uDot: { value: 0.0224 * 300 / NU },          // dot diameter in surface units
+    uPx: { value: 1 },                             // CSS px per surface unit at the origin
+    uPR: { value: pr }, uOpacity: { value: 1 },
   };
   const points = new THREE.Points(geom, new THREE.ShaderMaterial({
     uniforms, vertexShader: VERT, fragmentShader: FRAG,
-    transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending,
+    transparent: false, depthWrite: true, depthTest: true, alphaToCoverage: true,
   }));
   points.frustumCulled = false;
   world.add(points);
@@ -354,6 +362,7 @@ function main() {
     world.rotation.set(tilt + mouse.y * 0.12, yaw + mouse.x * 0.25, 0);
     const ext = EXTENT[MANIFOLDS[from]] + (EXTENT[MANIFOLDS[to]] - EXTENT[MANIFOLDS[from]]) * mix;
     world.scale.setScalar(lay.s * R_EFF / ext);
+    uniforms.uPx.value = world.scale.x * unit;
 
     uniforms.uTime.value = t;
     uniforms.uPhase.value = phase;
