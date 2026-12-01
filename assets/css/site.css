@@ -14,6 +14,7 @@
   --brass-2: #f1cd93;
   --blue: #86a9d8;
   --serif: "Instrument Serif", "Iowan Old Style", Georgia, serif;
+  --book: "Source Serif 4", "Iowan Old Style", Georgia, serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
   --side: 252px;
@@ -99,12 +100,7 @@ main > section.intro { padding-top: 112px; }
   border: 1px solid var(--line-2); padding: 4px; background: var(--ink-2);
   filter: grayscale(.2) contrast(1.03);
 }
-.name { font: 400 2.55rem/1.02 var(--serif); letter-spacing: -0.01em; margin: 22px 0 6px; }
-.name em {
-  font-style: italic;
-  background: linear-gradient(100deg, var(--brass-2) 10%, var(--brass) 45%, var(--blue) 110%);
-  -webkit-background-clip: text; background-clip: text; color: transparent; padding-right: .06em;
-}
+.name { font: 600 2.1rem/1.12 var(--book); letter-spacing: -0.01em; color: #f2eee7; margin: 22px 0 6px; }
 .role { margin: 0; color: var(--muted); font-size: .95rem; line-height: 1.5; }
 .contact { list-style: none; margin: 22px 0 0; padding: 0; display: grid; gap: 9px; font-size: .95rem; }
 .contact li, .contact a { display: flex; align-items: center; gap: 12px; color: #d6d2ca; }
@@ -173,7 +169,7 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; -webkit-user-selec
     grid-template-areas: "avatar name" "avatar role" "list list";
   }
   .avatar { grid-area: avatar; width: 104px; height: 104px; padding: 3px; }
-  .name { grid-area: name; align-self: end; font-size: 2.2rem; margin: 0 0 4px; }
+  .name { grid-area: name; align-self: end; font-size: 1.85rem; margin: 0 0 4px; }
   .role { grid-area: role; align-self: start; }
   .contact { grid-area: list; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 20px; margin-top: 24px; }
   .contact li:nth-child(-n+2) { grid-column: 1 / -1; }   /* place and university each take a full line */
@@ -189,7 +185,7 @@ body.grabbing, body.grabbing * { cursor: grabbing !important; -webkit-user-selec
 }
 @media (max-width: 400px) {
   .avatar { width: 88px; height: 88px; }
-  .name { font-size: 1.95rem; }
+  .name { font-size: 1.65rem; }
   .contact { grid-template-columns: 1fr 1fr; gap: 10px 14px; font-size: .92rem; }
 }
 @media (prefers-reduced-motion: reduce) {

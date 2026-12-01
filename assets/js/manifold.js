@@ -46,8 +46,8 @@ vec4 warp(vec4 clip, out float lens) {
   clip.xy += uShift * clip.w;
   vec2 d = clip.xy / clip.w - uMouse;
   d.x *= uAspect;
-  lens = uLens * exp(-dot(d, d) / 0.035);
-  vec2 push = normalize(d + 1e-5) * lens * 0.09;
+  lens = uLens * exp(-dot(d, d) / 0.024);
+  vec2 push = normalize(d + 1e-5) * lens * 0.06;   // hole radius ~0.06 of half the viewport height
   push.x /= uAspect;
   clip.xy += push * clip.w;
   return clip;
