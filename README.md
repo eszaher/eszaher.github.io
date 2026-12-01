@@ -8,7 +8,7 @@ The page is static HTML with two ES modules and no build step.
 | --- | --- |
 | `index.html` | content |
 | `assets/css/site.css` | typography and layout |
-| `assets/js/manifold.js` | the background: a regular lattice of dots on a surface that morphs between a Klein bottle, a Swiss roll and an Enneper surface as the reader scrolls. Each dot is shaded as a small metal bead that reflects a studio fixed to the camera, and its bronze tint follows the angle between the surface normal and the line of sight, deep bronze where the surface faces the viewer and pale gold at the silhouette. The surface can be dragged to rotate, and a click on it moves to the next surface |
+| `assets/js/manifold.js` | the background: a regular lattice of dots on a surface that morphs between a Klein bottle, a Swiss roll and an Enneper surface as the reader scrolls. Each dot is shaded as a small metal bead that reflects a studio fixed to the camera, and its bronze tint follows the angle between the surface normal and the line of sight, deep bronze where the surface faces the viewer and pale gold at the silhouette. With `?wire` at the end of the page URL the surface is drawn instead as bronze wires along its coordinate lines, with the wires behind it drawn faintly. The surface can be dragged to rotate, and a click on it moves to the next surface |
 | `assets/js/site.js` | section tracking, BibTeX, reveal on scroll |
 | `files/Resume_EslamZaher.pdf` | the CV linked from the page |
 

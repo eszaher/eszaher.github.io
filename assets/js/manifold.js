@@ -5,8 +5,10 @@
 // camera (horizon, softboxes, rim light) through Schlick Fresnel, and its metal tint
 // is bronze that follows the angle between the surface normal and the line of sight,
 // deep bronze where the surface faces the viewer and pale gold at the silhouette.
-// The surface turns on its own, can be dragged with a mouse or pen, and a click
-// on it moves to the next surface.
+// With ?wire in the page URL the surface is drawn instead as bronze wires along its
+// coordinate lines; a surface written only to the depth buffer hides the wires behind it,
+// which are then drawn faintly. The surface turns on its own, can be dragged with a
+// mouse or pen, and a click on it moves to the next surface.
 import * as THREE from 'three';
 
 // surface ids, as used by the vertex shader
@@ -33,16 +35,15 @@ const TILT_MAX = 1.35;
 // Elements that keep their own pointer behaviour: a drag never starts on them.
 const NO_GRAB = 'a, button, input, textarea, select, label, dialog, p, h1, h2, h3, h4, li, dt, dd, figure, img, pre, .tag, .topbar, .profile';
 
-const VERT = /* glsl */`
-uniform float uTime, uPhase, uA, uB, uMix, uDot, uPx, uPR, uOpacity;
+const STYLE = new URLSearchParams(location.search).has('wire') ? 'wire' : 'dots';
+
+// shared by every vertex shader: placement on screen, the surfaces, the morph, the tint
+const COMMON = /* glsl */`
+uniform float uPhase, uA, uB, uMix, uPR, uOpacity;
 uniform vec2 uShift;
 uniform vec2 uMouse;
 uniform float uLens;
 uniform float uAspect;
-uniform vec2 uStep;              // grid spacing in chart coordinates
-attribute vec3 aUV;              // u, v on a regular grid, and a random seed for the morph
-varying vec3 vN, vV, vTint;      // view-space normal and view direction, metal tint
-varying float vShade, vSize;
 #define PI 3.14159265359
 #define TAU 6.28318530718
 
@@ -108,7 +109,14 @@ vec3 ramp(float t) {
   vec3 c0 = vec3(0.68, 0.35, 0.14), c1 = vec3(0.80, 0.48, 0.21), c2 = vec3(0.96, 0.79, 0.51);
   t = clamp(t, 0.0, 1.0) * 2.0;
   return t < 1.0 ? mix(c0, c1, t) : mix(c1, c2, t - 1.0);
-}
+}`;
+
+const VERT = COMMON + /* glsl */`
+uniform float uTime, uDot, uPx;
+uniform vec2 uStep;              // grid spacing in chart coordinates
+attribute vec3 aUV;              // u, v on a regular grid, and a random seed for the morph
+varying vec3 vN, vV, vTint;      // view-space normal and view direction, metal tint
+varying float vShade, vSize;
 
 void main() {
   float seed = aUV.z;
@@ -138,10 +146,10 @@ void main() {
   gl_PointSize = vSize;
 }`;
 
-const FRAG = /* glsl */`
+// shared by both fragment shaders: the studio and the metal seen in it
+const METAL = /* glsl */`
 uniform float uOpacity;
-varying vec3 vN, vV, vTint;
-varying float vShade, vSize;
+const vec3 PAGE = vec3(0.031, 0.035, 0.051);   // the page colour, linear in display values
 
 // A studio fixed to the camera, seen in reflection: a dark ground and a sky that is
 // brightest at a crisp horizon, a key softbox above left, a strip light at the right,
@@ -154,24 +162,147 @@ vec3 studio(vec3 r) {
   c += 1.8 * smoothstep(0.25, 0.95, -r.z);
   return c;
 }
+// metal with normal n seen along v, its tint given in sRGB
+vec3 metal(vec3 n, vec3 v, vec3 tintSRGB, float shade) {
+  float cv = clamp(dot(n, v), 0.0, 1.0);
+  vec3 tint = pow(tintSRGB, vec3(2.2));                       // sRGB tint to linear reflectance
+  vec3 f0 = 0.92 * tint / max(max(tint.r, tint.g), tint.b);   // a bright, coloured metal
+  vec3 F = f0 + (1.0 - f0) * 0.35 * pow(1.0 - cv, 5.0);       // Schlick Fresnel, softened so coloured metal keeps its hue
+  vec3 col = (studio(reflect(-v, n)) * F + 0.05 * f0) * shade * 1.3;
+  return pow(1.0 - exp(-col), vec3(1.0 / 2.2));               // exposure, then sRGB
+}`;
 
+const FRAG = METAL + /* glsl */`
+varying vec3 vN, vV, vTint;
+varying float vShade, vSize;
 void main() {
   vec2 c = gl_PointCoord - 0.5;
   float r = length(c);
   if (r > 0.5) discard;
   // each dot is a shallow bead, so its normal tilts toward its rim
   vec3 n = normalize(vN + 0.2 * vec3(2.0 * c.x, -2.0 * c.y, 0.0));
-  vec3 v = normalize(vV);
-  float cv = clamp(dot(n, v), 0.0, 1.0);
-  vec3 tint = pow(vTint, vec3(2.2));                          // sRGB tint to linear reflectance
-  vec3 f0 = 0.92 * tint / max(max(tint.r, tint.g), tint.b);   // a bright, coloured metal
-  vec3 F = f0 + (1.0 - f0) * 0.35 * pow(1.0 - cv, 5.0);       // Schlick Fresnel, softened so coloured metal keeps its hue
-  vec3 col = (studio(reflect(-v, n)) * F + 0.05 * f0) * vShade * 1.3;
-  col = pow(1.0 - exp(-col), vec3(1.0 / 2.2));                 // exposure, then sRGB
+  vec3 col = metal(n, normalize(vV), vTint, vShade);
   // opaque dots; fading toward the page colour is the same as fading the layer
-  col = mix(vec3(0.031, 0.035, 0.051), col, uOpacity);
+  col = mix(PAGE, col, uOpacity);
   gl_FragColor = vec4(col, smoothstep(0.5, 0.5 - 1.2 / vSize, r));   // alpha sets rim coverage only
 }`;
+
+// Wires. The morph of a wire must keep the surface whole, so the moment each point leaves
+// is a smooth function of its chart position rather than a random seed per vertex.
+const WIRE_COMMON = COMMON + /* glsl */`
+float seedAt(vec2 p) { return 0.5 + 0.3 * sin(TAU * (p.x + 2.0 * p.y)) + 0.2 * sin(TAU * (3.0 * p.x - p.y)); }
+vec3 place(vec2 p) {
+  float seed = seedAt(p);
+  float m = clamp(uMix * 1.6 - seed * 0.6, 0.0, 1.0);
+  m = m * m * (3.0 - 2.0 * m);
+  vec3 pos = at(p, m);
+  return pos + normalize(pos + 1e-4) * sin(PI * m) * (0.18 + 0.4 * seed);
+}`;
+
+// Each wire segment is a strip of two triangles: both ends are placed on the surface and
+// projected, and the four corners are pushed sideways in screen space by half the width.
+const WIRE_VERT = WIRE_COMMON + /* glsl */`
+uniform vec2 uRes;               // drawing buffer, device px
+uniform float uWidth;            // wire width in CSS px at the reference depth
+attribute vec4 aSeg;             // chart coordinates of the segment's two ends
+attribute vec2 aEnd;             // which end (0, 1) and which side (-1, +1)
+varying vec3 vN, vV, vTint;
+varying float vShade, vHalf, vAcross;
+
+void main() {
+  vec2 pa = vec2(fract(aSeg.x + uPhase * 0.006), aSeg.y);   // the wires slide slowly along u
+  vec2 pb = pa + aSeg.zw - aSeg.xy;
+  bool atA = aEnd.x < 0.5;
+  vec2 p = atA ? pa : pb;
+  vec3 A = place(pa), B = place(pb), P = atA ? A : B;
+  vec3 n = cross(place(p + vec2(1e-3, 0.0)) - P, place(p + vec2(0.0, 1e-3)) - P);
+  n = dot(n, n) > 1e-24 ? normalize(n) : normalize(P + 1e-4);
+
+  // a small step toward the camera along the line of sight keeps a wire in front of the
+  // depth surface it lies on, without moving it on screen
+  vec4 mA = modelViewMatrix * vec4(A, 1.0), mB = modelViewMatrix * vec4(B, 1.0);
+  mA.xyz *= 0.997; mB.xyz *= 0.997;
+  float lA, lB;
+  vec4 cA = warp(projectionMatrix * mA, lA), cB = warp(projectionMatrix * mB, lB);
+  vec2 d = (cB.xy / cB.w - cA.xy / cA.w) * uRes;
+  float len = length(d);
+  d = len > 1e-5 ? d / len : vec2(1.0, 0.0);
+  vec4 c = atA ? cA : cB;
+  vec4 mv = atA ? mA : mB;
+  float lens = atA ? lA : lB;
+  float depth = -mv.z;
+  float w = max(uWidth * uPR * (5.4 / depth) * (1.0 + 0.3 * lens), 1.0);   // device px
+  float h = 0.5 * w + 1.0;                                                  // half the strip, with a pixel of soft edge
+  vec2 off = vec2(-d.y, d.x) * aEnd.y * h + d * (atA ? -0.5 : 0.5) * w;    // ends overlap by half a width
+  c.xy += off / uRes * 2.0 * c.w;
+  gl_Position = c;
+  vHalf = 0.5 * w; vAcross = aEnd.y * h;
+
+  vec3 nv = normalize(normalMatrix * n), vv = normalize(-mv.xyz);
+  if (dot(nv, vv) < 0.0) nv = -nv;
+  vN = nv; vV = vv;
+  vTint = ramp(pow(1.0 - dot(nv, vv), 1.1));
+  vShade = (0.55 + 0.45 * smoothstep(7.5, 3.6, depth)) * (1.0 + 0.35 * lens);
+}`;
+
+const WIRE_FRAG = METAL + /* glsl */`
+uniform float uFade;             // 1 for the wires in front, less for the wires behind the surface
+varying vec3 vN, vV, vTint;
+varying float vShade, vHalf, vAcross;
+void main() {
+  float cover = clamp(vHalf + 0.5 - abs(vAcross), 0.0, 1.0);   // coverage across the wire
+  if (cover <= 0.0) discard;
+  vec3 col = metal(normalize(vN), normalize(vV), vTint, vShade);
+  gl_FragColor = vec4(mix(PAGE, col, uOpacity * uFade), cover);
+}`;
+
+// The surface itself, written to the depth buffer only, so that it hides the wires behind it.
+const DEPTH_VERT = WIRE_COMMON + /* glsl */`
+attribute vec2 aUV;
+void main() {
+  float lens;
+  gl_Position = warp(projectionMatrix * modelViewMatrix * vec4(place(aUV), 1.0), lens);
+}`;
+const DEPTH_FRAG = /* glsl */`void main() { gl_FragColor = vec4(0.0); }`;
+
+// wire strips along the coordinate lines: nu lines of constant u, each cut into sv
+// segments along v, and nv lines of constant v, each cut into su segments along u
+function wireGeometry(nu, nv, su, sv) {
+  const count = nu * sv + nv * su;
+  const seg = new Float32Array(count * 16), end = new Float32Array(count * 8), index = new Uint32Array(count * 6);
+  let s = 0;
+  const add = (u0, v0, u1, v1) => {
+    for (let k = 0; k < 4; k++) {
+      seg[s * 16 + k * 4] = u0; seg[s * 16 + k * 4 + 1] = v0; seg[s * 16 + k * 4 + 2] = u1; seg[s * 16 + k * 4 + 3] = v1;
+      end[s * 8 + k * 2] = k >> 1; end[s * 8 + k * 2 + 1] = k & 1 ? 1 : -1;
+    }
+    const b = s * 4;
+    index.set([b, b + 1, b + 2, b + 1, b + 3, b + 2], s * 6);
+    s++;
+  };
+  for (let i = 0; i < nu; i++) { const u = (i + 0.5) / nu; for (let j = 0; j < sv; j++) add(u, j / sv, u, (j + 1) / sv); }
+  for (let j = 0; j < nv; j++) { const v = (j + 0.5) / nv; for (let i = 0; i < su; i++) add(i / su, v, (i + 1) / su, v); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 12), 3));
+  g.setAttribute('aSeg', new THREE.BufferAttribute(seg, 4));
+  g.setAttribute('aEnd', new THREE.BufferAttribute(end, 2));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+}
+// the closed grid of the chart, as triangles, for the depth surface
+function chartGeometry(mu, mv) {
+  const uv = new Float32Array((mu + 1) * (mv + 1) * 2), index = new Uint32Array(mu * mv * 6);
+  for (let i = 0, k = 0; i <= mu; i++) for (let j = 0; j <= mv; j++, k += 2) { uv[k] = i / mu; uv[k + 1] = j / mv; }
+  for (let i = 0, k = 0; i < mu; i++) for (let j = 0; j < mv; j++, k += 6) {
+    const a = i * (mv + 1) + j, b = a + mv + 1;
+    index.set([a, b, a + 1, b, b + 1, a + 1], k);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(uv.length / 2 * 3), 3));
+  g.setAttribute('aUV', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(index, 1));
+  return g;
+}
 
 function main() {
   const canvas = document.getElementById('manifold');
@@ -194,7 +325,7 @@ function main() {
   const world = new THREE.Group();
   scene.add(world);
 
-  // dots on a regular grid ----------------------------------------------------
+  // dots on a regular grid, or wires along the coordinate lines ----------------
   const [NU, NV] = small() ? [220, 160] : [300, 220];
   const N = NU * NV;
   const aUV = new Float32Array(N * 3);
@@ -220,12 +351,33 @@ function main() {
     uPx: { value: 1 },                             // CSS px per surface unit at the origin
     uPR: { value: pr }, uOpacity: { value: 1 },
   };
-  const points = new THREE.Points(geom, new THREE.ShaderMaterial({
-    uniforms, vertexShader: VERT, fragmentShader: FRAG,
-    transparent: false, depthWrite: true, depthTest: true, alphaToCoverage: true,
-  }));
-  points.frustumCulled = false;
-  world.add(points);
+  if (STYLE === 'dots') {
+    const points = new THREE.Points(geom, new THREE.ShaderMaterial({
+      uniforms, vertexShader: VERT, fragmentShader: FRAG,
+      transparent: false, depthWrite: true, depthTest: true, alphaToCoverage: true,
+    }));
+    points.frustumCulled = false;
+    world.add(points);
+  } else {
+    const [WU, WV] = small() ? [54, 36] : [72, 48];   // coordinate lines of constant u, of constant v
+    Object.assign(uniforms, {
+      uRes: { value: new THREE.Vector2(1, 1) },
+      uWidth: { value: 1.2 },
+    });
+    const depth = new THREE.Mesh(chartGeometry(small() ? 120 : 180, small() ? 80 : 120), new THREE.ShaderMaterial({
+      uniforms, vertexShader: DEPTH_VERT, fragmentShader: DEPTH_FRAG, side: THREE.DoubleSide,
+      colorWrite: false, depthWrite: true, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1,
+    }));
+    const wires = wireGeometry(WU, WV, small() ? 288 : 384, small() ? 192 : 256);
+    const wireMaterial = (fade, depthFunc, depthWrite) => new THREE.ShaderMaterial({
+      uniforms: { ...uniforms, uFade: { value: fade } }, vertexShader: WIRE_VERT, fragmentShader: WIRE_FRAG,
+      side: THREE.DoubleSide, depthFunc, depthWrite, alphaToCoverage: true,
+    });
+    const behind = new THREE.Mesh(wires, wireMaterial(0.2, THREE.GreaterDepth, false));
+    const front = new THREE.Mesh(wires, wireMaterial(1, THREE.LessEqualDepth, true));
+    // order: the depth surface, then the faint wires behind it, then the wires in front
+    [depth, behind, front].forEach((m, i) => { m.renderOrder = i; m.frustumCulled = false; world.add(m); });
+  }
 
   // state -------------------------------------------------------------------
   let from = 'klein', to = 'klein', mix = 1, preset = 'intro', dim = 1;
@@ -317,6 +469,7 @@ function main() {
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
     uniforms.uAspect.value = w / h;
+    uniforms.uRes?.value.set(w * pr, h * pr);
     unit = innerHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.position.z);
     measureFits();
   }
