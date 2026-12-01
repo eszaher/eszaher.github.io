@@ -1,8 +1,10 @@
 // The background manifold.
 // The dots sit on a regular grid of chart coordinates (u, v) in [0,1]^2; the vertex
 // shader maps them onto the active surface, so a morph is a mix of two
-// parametrisations. Each dot is coloured by the angle between the surface normal and
-// the line of sight: indigo where the surface faces the viewer, gold at the silhouette.
+// parametrisations. Each dot is a small metal bead: it reflects a studio fixed to the
+// camera (horizon, softboxes, rim light) through Schlick Fresnel, and its metal tint
+// follows the angle between the surface normal and the line of sight, indigo where
+// the surface faces the viewer and gold at the silhouette.
 // The surface turns on its own, can be dragged with a mouse or pen, and a click
 // on it moves to the next surface.
 import * as THREE from 'three';
@@ -39,8 +41,8 @@ uniform float uLens;
 uniform float uAspect;
 uniform vec2 uStep;              // grid spacing in chart coordinates
 attribute vec3 aUV;              // u, v on a regular grid, and a random seed for the morph
-varying vec3 vColor;
-varying float vSize;
+varying vec3 vN, vV, vTint;      // view-space normal and view direction, metal tint
+varying float vShade, vSize;
 #define PI 3.14159265359
 #define TAU 6.28318530718
 
@@ -131,25 +133,49 @@ void main() {
   float lens;
   gl_Position = warp(projectionMatrix * mv, lens);
 
-  float facing = abs(dot(normalize(normalMatrix * n), normalize(-mv.xyz)));
-  float g = pow(1.0 - facing, 1.1);
+  vec3 nv = normalize(normalMatrix * n), vv = normalize(-mv.xyz);
+  if (dot(nv, vv) < 0.0) nv = -nv;                        // two-sided: light the side we see
+  vN = nv; vV = vv;
+  vTint = ramp(pow(1.0 - dot(nv, vv), 1.1));              // anodised tint, by viewing angle
   float depth = -mv.z;
-  float fade = smoothstep(7.5, 3.6, depth);
-  vec3 col = ramp(g) * (0.62 + 0.38 * fade) * (1.0 + 0.35 * lens);
-  // the dots are opaque; fading toward the page colour is the same as fading the layer
-  vColor = mix(vec3(0.031, 0.035, 0.051), min(col, vec3(1.0)), uOpacity);
+  vShade = (0.55 + 0.45 * smoothstep(7.5, 3.6, depth)) * (1.0 + 0.35 * lens);
   vSize = max(uDot * uPx * uPR * (5.4 / depth) * (1.0 + 0.4 * lens), 2.0);   // at least two device pixels, so a dot stays round
   gl_PointSize = vSize;
 }`;
 
 const FRAG = /* glsl */`
-varying vec3 vColor;
-varying float vSize;
+uniform float uOpacity;
+varying vec3 vN, vV, vTint;
+varying float vShade, vSize;
+
+// A studio fixed to the camera, seen in reflection: a dark ground and a sky that is
+// brightest at a crisp horizon, a key softbox above left, a strip light at the right,
+// and a rim light behind the surface that lights its silhouette.
+vec3 studio(vec3 r) {
+  float sky = smoothstep(-0.025, 0.025, r.y);
+  vec3 c = mix(vec3(0.010, 0.010, 0.013), vec3(0.025 + 0.42 * exp(-6.0 * max(r.y, 0.0))), sky);
+  c += 6.0 * smoothstep(0.955, 0.985, dot(r, normalize(vec3(-0.55, 0.62, 0.55))));
+  c += 2.2 * smoothstep(0.90, 0.95, dot(r, normalize(vec3(0.92, -0.05, 0.38))));
+  c += 1.8 * smoothstep(0.25, 0.95, -r.z);
+  return c;
+}
+
 void main() {
-  // round, opaque dot; alpha only sets the multisample coverage of its rim
-  float r = length(gl_PointCoord - 0.5);
+  vec2 c = gl_PointCoord - 0.5;
+  float r = length(c);
   if (r > 0.5) discard;
-  gl_FragColor = vec4(vColor, smoothstep(0.5, 0.5 - 1.2 / vSize, r));
+  // each dot is a shallow bead, so its normal tilts toward its rim
+  vec3 n = normalize(vN + 0.2 * vec3(2.0 * c.x, -2.0 * c.y, 0.0));
+  vec3 v = normalize(vV);
+  float cv = clamp(dot(n, v), 0.0, 1.0);
+  vec3 tint = pow(vTint, vec3(1.4));
+  vec3 f0 = 0.92 * tint / max(max(tint.r, tint.g), tint.b);   // a bright, saturated, coloured metal
+  vec3 F = f0 + (1.0 - f0) * 0.35 * pow(1.0 - cv, 5.0);       // Schlick Fresnel, softened so coloured metal keeps its hue
+  vec3 col = (studio(reflect(-v, n)) * F + 0.05 * f0) * vShade * 1.3;
+  col = pow(1.0 - exp(-col), vec3(1.0 / 2.2));                 // exposure, then sRGB
+  // opaque dots; fading toward the page colour is the same as fading the layer
+  col = mix(vec3(0.031, 0.035, 0.051), col, uOpacity);
+  gl_FragColor = vec4(col, smoothstep(0.5, 0.5 - 1.2 / vSize, r));   // alpha sets rim coverage only
 }`;
 
 function main() {
